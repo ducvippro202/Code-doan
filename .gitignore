@@ -1,0 +1,40 @@
+# ============================================================================
+# GIMS — Graduation Internship Management System (Đại học Thủy Lợi)
+# ============================================================================
+
+# Dependencies & Build artifacts
+**/node_modules/
+gims-frontend/dist/
+gims-frontend/.vite/
+gims-backend/target/
+gims-backend/uploads/
+*.log
+npm-debug.log*
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# IDE & OS temporary files
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+~$*
+
+# External skill repo (nested .git) & AI prompt rules
+claude-design-skills/
+RULES.md
+
+# Legacy static Figma HTML exports (replaced by ReactJS gims-frontend/)
+Code/
+Code giao diện/
+
+# Reference materials, sample theses & personal/admin documents (keep local)
+Đồ án mẫu/
+Đề tài/
+Công văn/
+Theo dõi/
+Đề cương/
