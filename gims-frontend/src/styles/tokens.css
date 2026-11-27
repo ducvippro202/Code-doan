@@ -1,0 +1,118 @@
+/* ==========================================================================
+   1. DESIGN TOKENS — Hệ thống GIMS (Đại học Thủy Lợi)
+   Tuân thủ chuẩn semantic tokens, lưới 8px, bo góc chuẩn và độ tương phản AA
+   ========================================================================== */
+
+:root {
+  /* Font stacks */
+  --gims-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Arial, sans-serif;
+  --gims-font-serif: Georgia, "Times New Roman", Times, serif;
+
+  /* Background surfaces */
+  --gims-bg-page: #f0f4f8;
+  --gims-bg-surface: #f8fafc;
+  --gims-bg-card: #ffffff;
+  --gims-bg-elevated: #ffffff;
+  --gims-bg-subtle: #eef3f8;
+  --gims-bg-hover: #f4f7fb;
+
+  /* Brand & Navigation (Đại học Thủy Lợi) */
+  --gims-brand-navy: #1a3560;
+  --gims-brand-navy-dark: #13284a;
+  --gims-brand-red: #b3151f;
+  --gims-brand-blue: #1f3f8f;
+  --gims-brand-teal: #3a7f9c;
+
+  --gims-nav-sidebar-bg: #1f2d3d;
+  --gims-nav-sidebar-border: #2c3e52;
+  --gims-nav-item-text: #d5e0ec;
+  --gims-nav-muted-text: #9bb4d0;
+  --gims-nav-section-text: #8ba3be;
+  --gims-nav-header-muted: #cbd8e6;
+  --gims-nav-item-hover-bg: rgba(255, 255, 255, 0.08);
+  --gims-nav-item-active-bg: #dbeafe;
+  --gims-nav-item-active-text: #1a3560;
+
+  /* Text hierarchy (WCAG AA compliant) */
+  --gims-text-primary: #1a3560;
+  --gims-text-secondary: #3a5170;
+  --gims-text-tertiary: #5a7194;
+  --gims-text-disabled: #94a3b8;
+  --gims-text-on-primary: #ffffff;
+  --gims-text-link: #1447e6;
+
+  /* Borders */
+  --gims-border-default: #d0dcea;
+  --gims-border-subtle: #e8eef6;
+  --gims-border-strong: #b4c6dc;
+  --gims-border-focus: #1447e6;
+
+  /* Interactive actions */
+  --gims-interactive-primary: #1a3560;
+  --gims-interactive-primary-hover: #13284a;
+  --gims-interactive-primary-active: #0d1d38;
+  --gims-interactive-primary-subtle: #eff6ff;
+
+  --gims-interactive-accent: #1447e6;
+  --gims-interactive-accent-hover: #1139bc;
+
+  --gims-interactive-danger: #c10007;
+  --gims-interactive-danger-hover: #9f0006;
+  --gims-interactive-login-red: #dc3545;
+  --gims-interactive-login-red-hover: #bb2d3b;
+
+  /* Status semantic colors */
+  --gims-status-success-bg: #ecfdf5;
+  --gims-status-success-border: #a7f3d0;
+  --gims-status-success-text: #007a55;
+  --gims-status-success-hover: #006143;
+  --gims-status-success-strong: #009966;
+
+  --gims-status-warning-bg: #fffbeb;
+  --gims-status-warning-border: #fde68a;
+  --gims-status-warning-text: #92400e;
+  --gims-status-warning-strong: #d97706;
+
+  --gims-status-error-bg: #fef2f2;
+  --gims-status-error-border: #fecaca;
+  --gims-status-error-text: #c10007;
+
+  --gims-status-info-bg: #eff6ff;
+  --gims-status-info-border: #bfdbfe;
+  --gims-status-info-text: #1447e6;
+
+  --gims-status-neutral-bg: #f3f4f6;
+  --gims-status-neutral-border: #d1d5db;
+  --gims-status-neutral-text: #4a5565;
+
+  /* Spacing scale (8px grid, 4px tight) */
+  --gims-space-1: 4px;
+  --gims-space-2: 8px;
+  --gims-space-3: 12px;
+  --gims-space-4: 16px;
+  --gims-space-5: 20px;
+  --gims-space-6: 24px;
+  --gims-space-8: 32px;
+
+  /* Radii */
+  --gims-radius-sm: 6px;
+  --gims-radius-md: 8px;
+  --gims-radius-lg: 12px;
+  --gims-radius-pill: 9999px;
+
+  /* Elevation / Shadows */
+  --gims-shadow-xs: 0 1px 2px rgba(15, 31, 56, 0.05);
+  --gims-shadow-sm: 0 1px 3px rgba(15, 31, 56, 0.08);
+  --gims-shadow-md: 0 6px 20px rgba(15, 31, 56, 0.1);
+  --gims-shadow-modal: 0 16px 40px rgba(15, 31, 56, 0.22);
+
+  /* Layout dimensions */
+  --gims-sidebar-width: 248px;
+  --gims-sidebar-collapsed: 72px;
+  --gims-header-height: 56px;
+
+  /* Transitions */
+  --gims-transition-fast: 0.12s ease;
+  --gims-transition-state: 0.15s ease;
+  --gims-transition-layout: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
