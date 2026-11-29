@@ -1,38 +1,63 @@
-import React, { useMemo } from 'react';
-import { useAppState } from '../../context/AppStateContext';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { majorApi, studentApi } from '../../api/gimsApi';
+import { useToast } from '../../context/ToastContext';
 import { calculateFinalScore, exportGradesToCsv } from '../../utils/helpers';
 
 export default function ThongKeBaoCaoPage() {
-  const { students, showToast } = useAppState();
+  const { showToast } = useToast();
+
+  const [students, setStudents] = useState([]);
+  const [majors, setMajors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const [svList, majorList] = await Promise.all([
+        studentApi.getAll(),
+        majorApi.getAll(),
+      ]);
+      setStudents(Array.isArray(svList) ? svList : []);
+      setMajors(Array.isArray(majorList) ? majorList : []);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const stats = useMemo(() => {
-    const majorsOrder = [
-      'Công trình Thủy lợi',
-      'Xây dựng DD & CN',
-      'Địa kỹ thuật',
-      'Quy hoạch',
-      'Môi trường',
-    ];
-
-    const byMajor = majorsOrder.map((major) => {
-      const list = students.filter((s) => s.major === major);
+    const byMajor = majors.map((major) => {
+      const list = students.filter((s) => s.majorId === major.id);
       const avg =
         list.length > 0
-          ? Math.round(list.reduce((sum, s) => sum + s.progress, 0) / list.length)
+          ? Math.round(list.reduce((sum, s) => sum + (s.progressPercent || 0), 0) / list.length)
           : 0;
-      return { major, count: list.length, avg };
+      return { major: major.name, count: list.length, avg };
     });
 
-    const activeCount = students.filter((s) => s.internStatus === 'Đang thực tập').length;
-    const watchCount = students.filter((s) => s.internStatus === 'Cần theo dõi').length;
-    const notStartedCount = students.filter((s) => s.internStatus === 'Chưa bắt đầu').length;
+    const activeCount = students.filter((s) => s.internStatus === 'IN_PROGRESS').length;
+    const watchCount = students.filter((s) => s.internStatus === 'NEEDS_ATTENTION').length;
+    const notStartedCount = students.filter((s) => s.internStatus === 'NOT_STARTED').length;
     const activeRate = Math.round((activeCount / Math.max(1, students.length)) * 100);
 
-    const hasDnScore = students.filter((s) => s.companyScore !== null).length;
-    const hasGvScore = students.filter((s) => s.lecturerScore !== null).length;
+    const hasDnScore = students.filter(
+      (s) => s.companyScore !== null && s.companyScore !== undefined
+    ).length;
+    const hasGvScore = students.filter(
+      (s) => s.lecturerScore !== null && s.lecturerScore !== undefined
+    ).length;
     const finalScores = students
-      .map((s) => calculateFinalScore(s.companyScore, s.lecturerScore))
-      .filter((v) => v !== null);
+      .map((s) => s.finalScore ?? calculateFinalScore(s.companyScore, s.lecturerScore))
+      .filter((v) => v !== null && v !== undefined)
+      .map(Number);
 
     const rankCounts = {
       excellent: finalScores.filter((v) => v >= 9.0).length,
@@ -53,7 +78,7 @@ export default function ThongKeBaoCaoPage() {
       hasFinalCount: finalScores.length,
       rankCounts,
     };
-  }, [students]);
+  }, [students, majors]);
 
   const handlePrintPdf = () => {
     showToast('Đang mở hộp thoại in / lưu báo cáo PDF...', 'info');
@@ -65,13 +90,32 @@ export default function ThongKeBaoCaoPage() {
     showToast('Đã xuất dữ liệu thống kê & bảng điểm ra CSV/Excel', 'success');
   };
 
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tổng hợp số liệu thống kê...
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">Thống kê &amp; Báo cáo</h1>
           <p className="page-subtitle">
-            Tổng quan tình hình thực tập tốt nghiệp năm học 2025–2026
+            Tổng quan tình hình thực tập tốt nghiệp theo dữ liệu thời gian thực
           </p>
         </div>
         <div className="page-header-actions no-print">
@@ -85,7 +129,6 @@ export default function ThongKeBaoCaoPage() {
       </div>
 
       <div className="stats-two-col">
-        {/* Tiến độ theo chuyên ngành */}
         <section className="card">
           <div className="card-header">
             <h2 className="card-title">Tiến độ theo chuyên ngành</h2>
@@ -112,7 +155,6 @@ export default function ThongKeBaoCaoPage() {
           </div>
         </section>
 
-        {/* Phân bổ trạng thái */}
         <section className="card">
           <div className="card-header">
             <h2 className="card-title">Phân bổ trạng thái</h2>
@@ -150,7 +192,6 @@ export default function ThongKeBaoCaoPage() {
           </div>
         </section>
 
-        {/* Tình trạng chấm điểm */}
         <section className="card">
           <div className="card-header">
             <h2 className="card-title">Tình trạng chấm điểm</h2>
@@ -205,7 +246,6 @@ export default function ThongKeBaoCaoPage() {
           </div>
         </section>
 
-        {/* Phân bố kết quả */}
         <section className="card">
           <div className="card-header">
             <h2 className="card-title">Phân bố kết quả (có điểm tổng kết)</h2>

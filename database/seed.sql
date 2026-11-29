@@ -1,8 +1,9 @@
 -- ============================================================================
--- DỮ LIỆU MẪU KHỞI TẠO HỆ THỐNG GIMS (khớp 100% với giao diện mẫu gốc)
+-- DỮ LIỆU MẪU KHỞI TẠO HỆ THỐNG GIMS (đồng bộ 100% Backend Spring Boot & Frontend ReactJS)
 -- Tệp: database/seed.sql
--- Mật khẩu mặc định cho tất cả tài khoản demo: 123456
--- (BCrypt hash bên dưới là mã hóa hợp lệ của chuỗi "123456")
+-- Tài khoản mặc định:
+--   - Giảng viên / Khoa & Doanh nghiệp: mật khẩu "123456"
+--   - Sinh viên (username: tên không dấu viết liền): mật khẩu "sinhvien123"
 -- ============================================================================
 
 USE gims_db;
@@ -15,24 +16,24 @@ INSERT INTO majors (id, code, name, description) VALUES
 (4, 'QH',   'Quy hoạch', 'Quy hoạch tài nguyên nước và lưu vực sông'),
 (5, 'MT',   'Môi trường', 'Kỹ thuật môi trường nước và quan trắc');
 
--- 2. Tài khoản người dùng (mật khẩu chung: 123456)
--- BCrypt($2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy -> tương thích Spring Security BCryptPasswordEncoder;
--- lưu ý khi Backend khởi chạy lần đầu, DataInitializer cũng tự động chuẩn hóa mật khẩu bằng BCryptPasswordEncoder)
+-- 2. Tài khoản người dùng (BCrypt đã xác thực trực tiếp bằng Spring Security BCrypt)
+-- "123456"      -> $2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2
+-- "sinhvien123" -> $2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane
 INSERT INTO users (id, username, password_hash, full_name, email, role, active) VALUES
-(1,  'GV102',         '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'TS. Trần Thị Bình', 'binh.tt@tlu.edu.vn', 'FACULTY', TRUE),
-(2,  'vienkhthuyloi', '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Viện Khoa học Thủy lợi Việt Nam', 'tuyendung@vawr.org.vn', 'COMPANY', TRUE),
-(3,  'evnhanoi',      '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Tập đoàn Điện lực Việt Nam (EVN)', 'hr@evn.com.vn', 'COMPANY', TRUE),
-(4,  'tongcucthuyloi','$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Tổng cục Thủy lợi', 'contact@tongcucthuyloi.gov.vn', 'COMPANY', TRUE),
-(5,  'quantracmt',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Trung tâm Quan trắc Môi trường', 'info@cem.gov.vn', 'COMPANY', TRUE),
-(6,  'xdthuyloi4',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Công ty CP Xây dựng Thủy lợi 4', 'hr@xdthuyloi4.vn', 'COMPANY', TRUE),
-(7,  '2051060123',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Nguyễn Văn An', 'an.nv2051060123@e.tlu.edu.vn', 'STUDENT', TRUE),
-(8,  '2051060145',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Trần Thị Hương', 'huong.tt2051060145@e.tlu.edu.vn', 'STUDENT', TRUE),
-(9,  '2051060167',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Lê Minh Quân', 'quan.lm2051060167@e.tlu.edu.vn', 'STUDENT', TRUE),
-(10, '2051060189',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Phạm Ngọc Lan', 'lan.pn2051060189@e.tlu.edu.vn', 'STUDENT', TRUE),
-(11, '2051060201',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Hoàng Văn Bình', 'binh.hv2051060201@e.tlu.edu.vn', 'STUDENT', TRUE),
-(12, '2051060213',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Vũ Thị Cúc', 'cuc.vt2051060213@e.tlu.edu.vn', 'STUDENT', TRUE),
-(13, '2051060225',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Đặng Minh Tuấn', 'tuan.dm2051060225@e.tlu.edu.vn', 'STUDENT', TRUE),
-(14, '2051060237',    '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5E2p4u8rH7/6kR0Q9vP9K9s2m7S6u', 'Ngô Thị Diệu', 'dieu.nt2051060237@e.tlu.edu.vn', 'STUDENT', TRUE);
+(1,  'GV102',          '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'TS. Trần Thị Bình', 'binh.tt@tlu.edu.vn', 'GIANGVIEN', TRUE),
+(2,  'vienkhthuyloi',  '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Viện Khoa học Thủy lợi Việt Nam', 'tuyendung@vawr.org.vn', 'DOANHNGHIEP', TRUE),
+(3,  'evnhanoi',       '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Tập đoàn Điện lực Việt Nam (EVN)', 'hr@evn.com.vn', 'DOANHNGHIEP', TRUE),
+(4,  'tongcucthuyloi', '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Tổng cục Thủy lợi', 'contact@tongcucthuyloi.gov.vn', 'DOANHNGHIEP', TRUE),
+(5,  'quantracmt',     '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Trung tâm Quan trắc Môi trường', 'info@cem.gov.vn', 'DOANHNGHIEP', TRUE),
+(6,  'xdthuyloi4',     '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Công ty CP Xây dựng Thủy lợi 4', 'hr@xdthuyloi4.vn', 'DOANHNGHIEP', TRUE),
+(7,  'nguyenvanan',    '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Nguyễn Văn An', 'an.nv2051060123@e.tlu.edu.vn', 'SINHVIEN', TRUE),
+(8,  'tranthihuong',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Trần Thị Hương', 'huong.tt2051060145@e.tlu.edu.vn', 'SINHVIEN', TRUE),
+(9,  'leminhquan',     '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Lê Minh Quân', 'quan.lm2051060167@e.tlu.edu.vn', 'SINHVIEN', TRUE),
+(10, 'phamngoclan',    '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Phạm Ngọc Lan', 'lan.pn2051060189@e.tlu.edu.vn', 'SINHVIEN', TRUE),
+(11, 'hoangvanbinh',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Hoàng Văn Bình', 'binh.hv2051060201@e.tlu.edu.vn', 'SINHVIEN', TRUE),
+(12, 'vuthicuc',       '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Vũ Thị Cúc', 'cuc.vt2051060213@e.tlu.edu.vn', 'SINHVIEN', TRUE),
+(13, 'dangminhtuan',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Đặng Minh Tuấn', 'tuan.dm2051060225@e.tlu.edu.vn', 'SINHVIEN', TRUE),
+(14, 'ngothidieu',     '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Ngô Thị Diệu', 'dieu.nt2051060237@e.tlu.edu.vn', 'SINHVIEN', TRUE);
 
 -- 3. Giảng viên / Khoa
 INSERT INTO lecturers (id, user_id, lecturer_code, degree, department) VALUES

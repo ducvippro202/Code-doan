@@ -33,18 +33,21 @@ public class PositionController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<PositionDto> getDetail(@PathVariable Long id) {
-        return ApiResponse.ok(positionService.getById(id));
+    public ApiResponse<PositionDto> getDetail(
+            @PathVariable Long id,
+            @AuthenticationPrincipal GimsUserDetails principal
+    ) {
+        return ApiResponse.ok(positionService.getById(id, principal));
     }
 
     @GetMapping("/company/my")
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<List<PositionDto>> getMyCompanyPositions(@AuthenticationPrincipal GimsUserDetails principal) {
         return ApiResponse.ok(positionService.getMyCompanyPositions(principal.getId()));
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<PositionDto> create(
             @AuthenticationPrincipal GimsUserDetails principal,
             @Valid @RequestBody PositionRequest request
@@ -53,7 +56,7 @@ public class PositionController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<PositionDto> update(
             @AuthenticationPrincipal GimsUserDetails principal,
             @PathVariable Long id,
@@ -63,7 +66,7 @@ public class PositionController {
     }
 
     @PatchMapping("/{id}/submit")
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<PositionDto> submitForApproval(
             @AuthenticationPrincipal GimsUserDetails principal,
             @PathVariable Long id
@@ -72,7 +75,7 @@ public class PositionController {
     }
 
     @PatchMapping("/{id}/recall")
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<PositionDto> recall(
             @AuthenticationPrincipal GimsUserDetails principal,
             @PathVariable Long id
@@ -81,19 +84,19 @@ public class PositionController {
     }
 
     @GetMapping("/faculty")
-    @PreAuthorize("hasRole('FACULTY')")
+    @PreAuthorize("hasRole('GIANGVIEN')")
     public ApiResponse<List<PositionDto>> getForFaculty(@RequestParam(required = false) String status) {
         return ApiResponse.ok(positionService.getPositionsForFaculty(status));
     }
 
     @PutMapping("/{id}/approve")
-    @PreAuthorize("hasRole('FACULTY')")
+    @PreAuthorize("hasRole('GIANGVIEN')")
     public ApiResponse<PositionDto> approve(@PathVariable Long id) {
         return ApiResponse.ok("Đã duyệt vị trí tuyển dụng", positionService.approvePosition(id));
     }
 
     @PutMapping("/{id}/reject")
-    @PreAuthorize("hasRole('FACULTY')")
+    @PreAuthorize("hasRole('GIANGVIEN')")
     public ApiResponse<PositionDto> reject(
             @PathVariable Long id,
             @RequestBody(required = false) RejectRequest request

@@ -1,8 +1,8 @@
 import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import PortalLayout from '../components/PortalLayout';
-import { useAppState } from '../context/AppStateContext';
-import { ROLE_USERS } from '../data/mockData';
+import { getRoleHomePath, ROLES } from '../constants/roles';
+import { useAuth } from '../context/AuthContext';
 
 // Trang Đăng nhập
 import DangNhapPage from '../pages/auth/DangNhapPage';
@@ -29,18 +29,29 @@ import TheoDoiTienDoPage from '../pages/giangvien/TheoDoiTienDoPage';
 import ThongKeBaoCaoPage from '../pages/giangvien/ThongKeBaoCaoPage';
 
 function RoleGuard({ allowedRole, children }) {
-  const { currentUser } = useAppState();
+  const { currentUser, initializing } = useAuth();
+
+  if (initializing) {
+    return (
+      <div className="page-loading-screen" role="status" aria-live="polite">
+        Đang xác thực phiên đăng nhập...
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return <Navigate to="/dang-nhap" replace />;
   }
+
   if (currentUser.role !== allowedRole) {
-    return <Navigate to={ROLE_USERS[currentUser.role].homePath} replace />;
+    return <Navigate to={getRoleHomePath(currentUser.role)} replace />;
   }
+
   return children;
 }
 
 export default function AppRouter() {
-  const { currentUser } = useAppState();
+  const { currentUser } = useAuth();
 
   return (
     <Routes>
@@ -50,7 +61,7 @@ export default function AppRouter() {
       <Route
         path="/sinhvien"
         element={
-          <RoleGuard allowedRole="sinhvien">
+          <RoleGuard allowedRole={ROLES.SINHVIEN}>
             <PortalLayout />
           </RoleGuard>
         }
@@ -66,7 +77,7 @@ export default function AppRouter() {
       <Route
         path="/doanhnghiep"
         element={
-          <RoleGuard allowedRole="doanhnghiep">
+          <RoleGuard allowedRole={ROLES.DOANHNGHIEP}>
             <PortalLayout />
           </RoleGuard>
         }
@@ -83,7 +94,7 @@ export default function AppRouter() {
       <Route
         path="/giangvien"
         element={
-          <RoleGuard allowedRole="giangvien">
+          <RoleGuard allowedRole={ROLES.GIANGVIEN}>
             <PortalLayout />
           </RoleGuard>
         }
@@ -102,7 +113,7 @@ export default function AppRouter() {
         path="*"
         element={
           <Navigate
-            to={currentUser ? ROLE_USERS[currentUser.role].homePath : '/dang-nhap'}
+            to={currentUser ? getRoleHomePath(currentUser.role) : '/dang-nhap'}
             replace
           />
         }

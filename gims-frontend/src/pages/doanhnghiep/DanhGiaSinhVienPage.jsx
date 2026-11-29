@@ -1,17 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { evaluationApi } from '../../api/gimsApi';
 import EmptyState from '../../components/EmptyState';
 import { StarIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
-import { useAppState } from '../../context/AppStateContext';
-import { EVALUATION_CRITERIA } from '../../data/mockData';
+import { EVALUATION_CRITERIA } from '../../constants/evaluation';
+import { useToast } from '../../context/ToastContext';
 import { getScoreRank } from '../../utils/helpers';
 
-function buildInitialInputs(criteria) {
+function buildInitialInputs(ev) {
   const map = {};
   EVALUATION_CRITERIA.forEach((item) => {
-    const raw = criteria?.[item.key];
-    map[item.key] = raw !== null && raw !== undefined && Number(raw) > 0 ? String(raw) : '';
+    const raw = ev?.[item.key];
+    map[item.key] = raw !== null && raw !== undefined ? String(raw) : '';
   });
   return map;
 }
@@ -24,42 +26,56 @@ function computeDraftAverage(inputs) {
 
   if (validValues.length === 0) return null;
   const avg = validValues.reduce((sum, n) => sum + n, 0) / validValues.length;
-  return Number(avg.toFixed(1));
+  return Number(avg.toFixed(2));
 }
 
 export default function DanhGiaSinhVienPage() {
-  const { students, positions, saveCompanyEvaluation } = useAppState();
+  const { showToast } = useToast();
+
+  const [evaluations, setEvaluations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const [editingStudentId, setEditingStudentId] = useState(null);
   const [criteriaInputs, setCriteriaInputs] = useState({});
   const [commentInput, setCommentInput] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const companyInterns = useMemo(
-    () =>
-      students.filter(
-        (s) => s.company === 'Viện Khoa học Thủy lợi Việt Nam' && s.approvalStatus !== 'rejected'
-      ),
-    [students]
-  );
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const list = await evaluationApi.getCompany();
+      setEvaluations(Array.isArray(list) ? list : []);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const gradedCount = useMemo(
-    () => companyInterns.filter((s) => s.companyScore !== null && s.companyScore !== undefined).length,
-    [companyInterns]
+    () => evaluations.filter((ev) => ev.companyScore !== null && ev.companyScore !== undefined).length,
+    [evaluations]
   );
 
-  const editingStudent = useMemo(
-    () => companyInterns.find((s) => s.id === editingStudentId) || null,
-    [companyInterns, editingStudentId]
+  const editingEval = useMemo(
+    () => evaluations.find((ev) => ev.studentId === editingStudentId) || null,
+    [evaluations, editingStudentId]
   );
 
   const liveAvg = useMemo(() => computeDraftAverage(criteriaInputs), [criteriaInputs]);
 
-  const openEvalModal = (sv) => {
-    setEditingStudentId(sv.id);
-    setCriteriaInputs(buildInitialInputs(sv.companyCriteria));
-    setCommentInput(sv.companyComment || '');
+  const openEvalModal = (ev) => {
+    setEditingStudentId(ev.studentId);
+    setCriteriaInputs(buildInitialInputs(ev));
+    setCommentInput(ev.companyComment || '');
     setFieldErrors({});
     setFormError('');
   };
@@ -82,12 +98,12 @@ export default function DanhGiaSinhVienPage() {
     if (formError) setFormError('');
   };
 
-  const handleSubmitEvaluation = (event) => {
+  const handleSubmitEvaluation = async (event) => {
     event.preventDefault();
-    if (!editingStudent) return;
+    if (!editingEval) return;
 
     const errors = {};
-    const parsedCriteria = {};
+    const payload = { companyComment: commentInput.trim() };
 
     EVALUATION_CRITERIA.forEach((item) => {
       const raw = String(criteriaInputs[item.key] ?? '').trim();
@@ -100,7 +116,7 @@ export default function DanhGiaSinhVienPage() {
         errors[item.key] = 'Điểm phải từ 0 đến 10';
         return;
       }
-      parsedCriteria[item.key] = Number(num.toFixed(1));
+      payload[item.key] = Number(num.toFixed(2));
     });
 
     if (Object.keys(errors).length > 0) {
@@ -109,9 +125,40 @@ export default function DanhGiaSinhVienPage() {
       return;
     }
 
-    saveCompanyEvaluation(editingStudent.id, parsedCriteria, commentInput.trim());
-    closeEvalModal();
+    setSaving(true);
+    try {
+      const saved = await evaluationApi.saveCompany(editingEval.studentId, payload);
+      showToast(
+        `Đã lưu đánh giá (${saved.companyScore}/10) cho ${editingEval.studentName}`,
+        'success'
+      );
+      closeEvalModal();
+      await loadData();
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Không thể lưu điểm đánh giá'));
+    } finally {
+      setSaving(false);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tải danh sách đánh giá sinh viên...
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -120,12 +167,12 @@ export default function DanhGiaSinhVienPage() {
           <h1 className="page-title">Đánh giá sinh viên</h1>
           <p className="page-subtitle">
             Nhập điểm đánh giá quá trình thực tập theo 5 tiêu chí (thang 10 — trọng số 40% tổng
-            điểm) · Đã chấm {gradedCount}/{companyInterns.length} sinh viên
+            điểm) · Đã chấm {gradedCount}/{evaluations.length} sinh viên
           </p>
         </div>
       </div>
 
-      {companyInterns.length === 0 ? (
+      {evaluations.length === 0 ? (
         <EmptyState
           icon={<StarIcon size={22} />}
           title="Chưa có sinh viên thực tập để đánh giá"
@@ -151,29 +198,28 @@ export default function DanhGiaSinhVienPage() {
               </tr>
             </thead>
             <tbody>
-              {companyInterns.map((sv) => {
-                const pos = positions.find((p) => p.id === sv.positionId);
-                const hasScore = sv.companyScore !== null && sv.companyScore !== undefined;
+              {evaluations.map((ev) => {
+                const hasScore = ev.companyScore !== null && ev.companyScore !== undefined;
 
                 return (
-                  <tr key={sv.id}>
+                  <tr key={ev.studentId}>
                     <td>
-                      <div className="font-semibold text-primary">{sv.name}</div>
+                      <div className="font-semibold text-primary">{ev.studentName}</div>
                       <div className="text-muted" style={{ fontSize: '12px' }}>
-                        {sv.mssv}
+                        {ev.studentCode}
                       </div>
                     </td>
                     <td>
                       <div className="font-semibold text-primary">
-                        {pos?.title || sv.positionShort}
+                        {ev.positionTitle || '—'}
                       </div>
                       <div className="text-muted" style={{ fontSize: '12px' }}>
-                        {sv.major}
+                        {ev.majorName}
                       </div>
                     </td>
                     <td className="text-center font-semibold text-primary">
                       {hasScore ? (
-                        sv.companyScore
+                        ev.companyScore
                       ) : (
                         <span className="text-muted" style={{ fontWeight: 400 }}>
                           Chưa có
@@ -183,7 +229,7 @@ export default function DanhGiaSinhVienPage() {
                     <td className="text-center">
                       {hasScore ? (
                         <span className="text-secondary font-semibold">
-                          {getScoreRank(sv.companyScore)}
+                          {getScoreRank(ev.companyScore)}
                         </span>
                       ) : (
                         <span className="text-muted">—</span>
@@ -200,7 +246,7 @@ export default function DanhGiaSinhVienPage() {
                       <button
                         type="button"
                         className={`btn btn-sm ${hasScore ? 'btn-secondary' : 'btn-primary'}`}
-                        onClick={() => openEvalModal(sv)}
+                        onClick={() => openEvalModal(ev)}
                       >
                         {hasScore ? 'Chỉnh sửa' : 'Chấm điểm'}
                       </button>
@@ -215,36 +261,43 @@ export default function DanhGiaSinhVienPage() {
 
       {/* Modal nhập điểm 5 tiêu chí & nhận xét */}
       <Modal
-        isOpen={Boolean(editingStudent)}
+        isOpen={Boolean(editingEval)}
         onClose={closeEvalModal}
-        title={`Đánh giá sinh viên: ${editingStudent?.name || ''}`}
+        title={`Đánh giá sinh viên: ${editingEval?.studentName || ''}`}
         footer={
           <>
             <button type="button" className="btn btn-secondary" onClick={closeEvalModal}>
               Hủy
             </button>
-            <button type="submit" form="company-eval-form" className="btn btn-primary">
-              Lưu điểm
+            <button
+              type="submit"
+              form="company-eval-form"
+              className="btn btn-primary"
+              disabled={saving}
+            >
+              {saving ? 'Đang lưu...' : 'Lưu điểm'}
             </button>
           </>
         }
       >
-        {editingStudent && (
+        {editingEval && (
           <form id="company-eval-form" onSubmit={handleSubmitEvaluation} noValidate>
             <div className="eval-student-banner">
               <div className="student-row-main">
-                <div className="avatar-circle">{editingStudent.avatar}</div>
+                <div className="avatar-circle">
+                  {editingEval.avatarLetter || editingEval.studentName?.charAt(0) || 'S'}
+                </div>
                 <div>
-                  <div className="font-semibold text-primary">{editingStudent.name}</div>
+                  <div className="font-semibold text-primary">{editingEval.studentName}</div>
                   <div className="text-muted" style={{ fontSize: '12px' }}>
-                    {editingStudent.mssv} · {editingStudent.major}
+                    {editingEval.studentCode} · {editingEval.majorName}
                   </div>
                 </div>
               </div>
               <div className="eval-avg-box">
                 <span className="eval-avg-label">Điểm TB (40%)</span>
                 <span className="eval-avg-value">
-                  {liveAvg !== null ? liveAvg.toFixed(1) : '—'}
+                  {liveAvg !== null ? liveAvg.toFixed(2) : '—'}
                 </span>
                 {liveAvg !== null && (
                   <span className="eval-avg-rank">{getScoreRank(liveAvg)}</span>
@@ -296,7 +349,7 @@ export default function DanhGiaSinhVienPage() {
                             max="10"
                             className={`grade-input ${err ? 'is-invalid' : ''}`}
                             placeholder="0–10"
-                            aria-label={`${criterion.label} của ${editingStudent.name}`}
+                            aria-label={`${criterion.label} của ${editingEval.studentName}`}
                             aria-invalid={Boolean(err)}
                             value={criteriaInputs[criterion.key] ?? ''}
                             onChange={(e) => handleScoreChange(criterion.key, e.target.value)}

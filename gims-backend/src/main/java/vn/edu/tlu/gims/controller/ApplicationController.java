@@ -24,13 +24,13 @@ public class ApplicationController {
     }
 
     @GetMapping("/my")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('SINHVIEN')")
     public ApiResponse<ApplicationDto> getMyApplication(@AuthenticationPrincipal GimsUserDetails principal) {
         return ApiResponse.ok(applicationService.getMyApplication(principal.getId()));
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('SINHVIEN')")
     public ApiResponse<ApplicationDto> register(
             @AuthenticationPrincipal GimsUserDetails principal,
             @Valid @RequestBody ApplicationRequest request
@@ -40,14 +40,14 @@ public class ApplicationController {
     }
 
     @DeleteMapping("/my")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('SINHVIEN')")
     public ApiResponse<Void> cancelMyApplication(@AuthenticationPrincipal GimsUserDetails principal) {
         applicationService.cancelMyApplication(principal.getId());
         return ApiResponse.ok("Đã hủy đăng ký vị trí thực tập", null);
     }
 
     @GetMapping("/company")
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<List<ApplicationDto>> getCompanyApplications(
             @AuthenticationPrincipal GimsUserDetails principal,
             @RequestParam(required = false) Long positionId,
@@ -57,7 +57,7 @@ public class ApplicationController {
     }
 
     @PutMapping("/{id}/approve")
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<ApplicationDto> approve(
             @AuthenticationPrincipal GimsUserDetails principal,
             @PathVariable Long id
@@ -67,7 +67,7 @@ public class ApplicationController {
     }
 
     @PutMapping("/{id}/reject")
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<ApplicationDto> reject(
             @AuthenticationPrincipal GimsUserDetails principal,
             @PathVariable Long id
@@ -77,7 +77,7 @@ public class ApplicationController {
     }
 
     @PostMapping("/company/approve-all-pending")
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<Map<String, Integer>> approveAllPending(@AuthenticationPrincipal GimsUserDetails principal) {
         int approvedCount = applicationService.approveAllPendingForCompany(principal.getId());
         return ApiResponse.ok("Đã duyệt " + approvedCount + " hồ sơ theo chỉ tiêu",

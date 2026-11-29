@@ -5,17 +5,17 @@ Hệ thống Quản lý bộ môn Thực tập tốt nghiệp (**GIMS**) — Tr�
 ## Công nghệ sử dụng
 - **Java 21 target** (chạy tốt trên JDK 21 / JDK 25 LTS)
 - **Spring Boot 3.4.5** (Spring Web, Spring Data JPA, Spring Security, Validation)
-- **JWT (JJWT 0.12.6)** xác thực & phân quyền 3 vai trò (`STUDENT`, `COMPANY`, `FACULTY`)
+- **JWT (JJWT 0.12.6)** xác thực & phân quyền 3 vai trò đồng bộ FE–BE (`SINHVIEN`, `DOANHNGHIEP`, `GIANGVIEN`)
 - **MySQL 8 / MariaDB (XAMPP)** + **H2** phục vụ chạy test tự động (`mvn test`)
 
-## Tài khoản demo mặc định (Mật khẩu: `123456`)
-| Vai trò | Tên đăng nhập | Họ tên / Đơn vị |
-| :--- | :--- | :--- |
-| Sinh viên (`STUDENT`) | `2051060123` | Nguyễn Văn An |
-| Doanh nghiệp (`COMPANY`) | `vienkhthuyloi` | Viện Khoa học Thủy lợi Việt Nam |
-| Giảng viên / Khoa (`FACULTY`) | `GV102` | TS. Trần Thị Bình |
+## Tài khoản đăng nhập từ CSDL
+| Vai trò | Tên đăng nhập | Mật khẩu | Họ tên / Đơn vị |
+| :--- | :--- | :--- | :--- |
+| Sinh viên (`SINHVIEN`) | `nguyenvanan`, `tranthihuong`, `leminhquan`, `phamngoclan`, `hoangvanbinh`, `vuthicuc`, `dangminhtuan`, `ngothidieu` | `sinhvien123` | 8 sinh viên mẫu (tên không dấu viết liền) |
+| Doanh nghiệp (`DOANHNGHIEP`) | `vienkhthuyloi`, `evnhanoi`, `tongcucthuyloi`, `quantracmt`, `xdthuyloi4` | `123456` | Các doanh nghiệp liên kết |
+| Giảng viên / Khoa (`GIANGVIEN`) | `GV102` | `123456` | TS. Trần Thị Bình |
 
-*(Backend tự động nạp đủ dữ liệu mẫu 8 sinh viên, 8 vị trí, 5 nhiệm vụ, bảng điểm mẫu vào CSDL trống thông qua `DataInitializer`, hoặc bạn có thể import thủ công `database/schema.sql` và `database/seed.sql` qua phpMyAdmin).*
+*(Backend tự động nạp dữ liệu khởi tạo vào CSDL trống thông qua `DataInitializer`, hoặc bạn có thể import thủ công `database/schema.sql` và `database/seed.sql` qua phpMyAdmin).*
 
 ## Hướng dẫn chạy trên máy (XAMPP mặc định)
 1. Mở **XAMPP Control Panel** → nhấn **Start** dịch vụ **MySQL** (mặc định `localhost:3306`, user `root`, mật khẩu trống).
@@ -23,16 +23,20 @@ Hệ thống Quản lý bộ môn Thực tập tốt nghiệp (**GIMS**) — Tr�
    ```powershell
    mvn -f gims-backend/pom.xml spring-boot:run
    ```
-3. Kiểm tra nhanh: truy cập `http://localhost:8080/api/health`.
+3. Chạy Frontend ReactJS:
+   ```powershell
+   npm --prefix gims-frontend run dev
+   ```
+4. Truy cập `http://localhost:5173` (Vite tự proxy `/api` sang `http://localhost:8080`).
 
 ## Chạy kiểm thử tự động (không cần bật MySQL)
 ```powershell
 mvn -f gims-backend/pom.xml test
 ```
 
-## Các nhóm REST API đã hoàn thành (Đợt 1)
-- **Xác thực:** `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`
-- **Danh mục & Đợt đăng ký:** `GET /api/majors`, `GET /api/companies`, `GET/POST/PUT /api/batches`, `PATCH /api/batches/{id}/toggle-status`
+## Các nhóm REST API đã hoàn thành (Full-Stack 16/16 màn hình)
+- **Xác thực:** `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`, `GET /api/health`
+- **Danh mục & Đợt đăng ký:** `GET /api/majors`, `GET /api/companies`, `GET/POST/PUT /api/batches`, `GET /api/batches/active`, `PATCH /api/batches/{id}/toggle-status`
 - **Vị trí tuyển dụng:**
   - SV/Chung: `GET /api/positions/approved`, `GET /api/positions/{id}`
   - Doanh nghiệp: `GET /api/positions/company/my`, `POST /api/positions`, `PUT /api/positions/{id}`, `PATCH /api/positions/{id}/submit`, `PATCH /api/positions/{id}/recall`
@@ -41,3 +45,11 @@ mvn -f gims-backend/pom.xml test
   - Sinh viên: `GET /api/applications/my`, `POST /api/applications`, `DELETE /api/applications/my`
   - Doanh nghiệp: `GET /api/applications/company`, `PUT /api/applications/{id}/approve`, `PUT /api/applications/{id}/reject`, `POST /api/applications/company/approve-all-pending`, `GET /api/companies/me/interns`
   - Khoa/GV: `GET /api/students`
+- **Nhiệm vụ & Bài nộp báo cáo:**
+  - Sinh viên: `GET /api/tasks/my`, `POST /api/submissions/task/{taskId}` (multipart upload)
+  - Doanh nghiệp: `GET /api/tasks/company`, `POST /api/tasks`, `PUT /api/tasks/{id}`, `PUT /api/submissions/{id}/feedback`
+  - Chung (theo quyền): `GET /api/submissions/{id}/download`
+- **Đánh giá & Chấm điểm (40% DN + 60% GV):**
+  - Sinh viên: `GET /api/evaluations/my`
+  - Doanh nghiệp: `GET /api/evaluations/company`, `PUT /api/evaluations/company/{studentId}`
+  - Khoa/GV: `GET /api/evaluations/faculty`, `PUT /api/evaluations/faculty/{studentId}`

@@ -1,48 +1,111 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { applicationApi, batchApi, positionApi } from '../../api/gimsApi';
+import EmptyState from '../../components/EmptyState';
+import { CheckCircleIcon } from '../../components/Icons';
 import StatusBadge from '../../components/StatusBadge';
-import { useAppState } from '../../context/AppStateContext';
+import { useToast } from '../../context/ToastContext';
+import { formatDateVN } from '../../utils/helpers';
 
 export default function DuyetDangKyPage() {
-  const {
-    batches,
-    positions,
-    students,
-    updateStudentApproval,
-    approveAllPendingForCompany,
-  } = useAppState();
+  const { showToast } = useToast();
 
-  const [filterPosition, setFilterPosition] = useState('all');
-  const [filterStatus, setFilterStatus] = useState('all');
+  const [activeBatch, setActiveBatch] = useState(null);
+  const [positions, setPositions] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [busyId, setBusyId] = useState(null);
 
-  const activeBatch = batches[0];
-  const isRegistrationOpen = activeBatch?.status === 'open';
-  const companyPositions = positions.filter(
-    (p) => p.company === 'Viện Khoa học Thủy lợi Việt Nam' && p.status === 'approved'
-  );
+  const [filterPosition, setFilterPosition] = useState('ALL');
+  const [filterStatus, setFilterStatus] = useState('ALL');
 
-  const companyApplicants = useMemo(
-    () =>
-      students.filter(
-        (s) => s.company === 'Viện Khoa học Thủy lợi Việt Nam' && s.positionId
-      ),
-    [students]
-  );
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const [batchData, posList, appList] = await Promise.all([
+        batchApi.getActive().catch(() => null),
+        positionApi.getMyCompany(),
+        applicationApi.getCompany(),
+      ]);
+      setActiveBatch(batchData);
+      setPositions(Array.isArray(posList) ? posList.filter((p) => p.status === 'APPROVED') : []);
+      setApplications(Array.isArray(appList) ? appList : []);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const filteredApplicants = useMemo(() => {
-    return companyApplicants.filter((sv) => {
-      const matchPos = filterPosition === 'all' || sv.positionId === filterPosition;
-      const matchStatus = filterStatus === 'all' || sv.approvalStatus === filterStatus;
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const isRegistrationOpen = activeBatch?.status === 'OPEN';
+
+  const filteredApplications = useMemo(() => {
+    return applications.filter((app) => {
+      const matchPos = filterPosition === 'ALL' || String(app.positionId) === filterPosition;
+      const matchStatus = filterStatus === 'ALL' || app.status === filterStatus;
       return matchPos && matchStatus;
     });
-  }, [companyApplicants, filterPosition, filterStatus]);
+  }, [applications, filterPosition, filterStatus]);
 
-  const pendingCount = companyApplicants.filter((s) => s.approvalStatus === 'pending').length;
+  const pendingCount = applications.filter((a) => a.status === 'PENDING').length;
 
-  const statusBadge = (status) => {
-    if (status === 'approved') return <StatusBadge label="Đã duyệt" tone="success" />;
-    if (status === 'rejected') return <StatusBadge label="Từ chối" tone="error" />;
-    return <StatusBadge label="Chờ duyệt" tone="warning" />;
+  const handleReview = async (app, approve) => {
+    setBusyId(app.id);
+    try {
+      if (approve) {
+        await applicationApi.approve(app.id);
+        showToast(`Đã duyệt đăng ký thực tập của ${app.studentName}`, 'success');
+      } else {
+        await applicationApi.reject(app.id);
+        showToast(`Đã từ chối đăng ký của ${app.studentName}`, 'warning');
+      }
+      window.dispatchEvent(new Event('gims:refresh-badges'));
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Thao tác duyệt hồ sơ thất bại'), 'error');
+    } finally {
+      setBusyId(null);
+    }
   };
+
+  const handleApproveAll = async () => {
+    setBusyId('ALL');
+    try {
+      const res = await applicationApi.approveAllPending();
+      showToast(`Đã duyệt ${res?.approvedCount ?? 0} hồ sơ theo chỉ tiêu`, 'success');
+      window.dispatchEvent(new Event('gims:refresh-badges'));
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể duyệt hàng loạt'), 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tải danh sách đăng ký thực tập...
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -50,20 +113,20 @@ export default function DuyetDangKyPage() {
         <div>
           <h1 className="page-title">Duyệt đăng ký thực tập</h1>
           <p className="page-subtitle">
-            {activeBatch?.name || 'Đợt thực tập tốt nghiệp Học kỳ II, 2025–2026'}
+            {activeBatch?.name || 'Đợt thực tập tốt nghiệp hiện hành'}
           </p>
         </div>
         <div className="page-header-actions">
           <button
             type="button"
             className="btn btn-primary"
-            disabled={isRegistrationOpen || pendingCount === 0}
+            disabled={isRegistrationOpen || pendingCount === 0 || busyId === 'ALL'}
             title={
               isRegistrationOpen
                 ? 'Chỉ có thể duyệt sau khi Khoa đóng đợt đăng ký'
                 : undefined
             }
-            onClick={approveAllPendingForCompany}
+            onClick={handleApproveAll}
           >
             Duyệt các đăng ký còn chờ theo chỉ tiêu ({pendingCount})
           </button>
@@ -73,7 +136,7 @@ export default function DuyetDangKyPage() {
       <div className={`info-banner ${isRegistrationOpen ? 'is-warning' : 'is-success'}`}>
         <div className="info-banner-title">
           {isRegistrationOpen
-            ? `Đợt đăng ký đang mở (hạn ${activeBatch?.regEnd || '15/01/2026'}) — chưa thể duyệt danh sách`
+            ? `Đợt đăng ký đang mở (hạn ${formatDateVN(activeBatch?.regEnd)}) — chưa thể duyệt danh sách`
             : 'Đợt đăng ký đã đóng, có thể duyệt danh sách'}
         </div>
         <p className="info-banner-text">
@@ -83,45 +146,47 @@ export default function DuyetDangKyPage() {
         </p>
       </div>
 
-      <div className="card mb-6">
-        <div className="card-header">
-          <h2 className="card-title" style={{ fontSize: '13px', textTransform: 'uppercase' }}>
-            Chỉ tiêu theo vị trí của doanh nghiệp
-          </h2>
-        </div>
-        <div className="table-container" style={{ border: 0, borderRadius: 0 }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Vị trí</th>
-                <th scope="col">Doanh nghiệp</th>
-                <th scope="col">Chỉ tiêu</th>
-                <th scope="col">Đăng ký</th>
-                <th scope="col">Đã duyệt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {companyPositions.map((pos) => {
-                const regCount = companyApplicants.filter((s) => s.positionId === pos.id).length;
-                const appCount = companyApplicants.filter(
-                  (s) => s.positionId === pos.id && s.approvalStatus === 'approved'
-                ).length;
-                return (
+      {positions.length > 0 && (
+        <div className="card mb-6">
+          <div className="card-header">
+            <h2 className="card-title" style={{ fontSize: '13px', textTransform: 'uppercase' }}>
+              Chỉ tiêu theo vị trí của doanh nghiệp
+            </h2>
+          </div>
+          <div className="table-container" style={{ border: 0, borderRadius: 0 }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Vị trí</th>
+                  <th scope="col">Doanh nghiệp</th>
+                  <th scope="col" className="text-center">
+                    Chỉ tiêu
+                  </th>
+                  <th scope="col" className="text-center">
+                    Đăng ký
+                  </th>
+                  <th scope="col" className="text-center">
+                    Đã duyệt
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {positions.map((pos) => (
                   <tr key={pos.id}>
                     <td className="font-semibold text-primary">{pos.title}</td>
-                    <td>{pos.company}</td>
-                    <td>{pos.quota}</td>
-                    <td>{regCount}</td>
-                    <td className="font-semibold text-primary">
-                      {appCount}/{pos.quota}
+                    <td>{pos.companyName}</td>
+                    <td className="text-center">{pos.quota}</td>
+                    <td className="text-center">{pos.registeredCount}</td>
+                    <td className="text-center font-semibold text-success">
+                      {pos.approvedCount}/{pos.quota}
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="filter-bar">
         <div className="search-controls">
@@ -132,9 +197,9 @@ export default function DuyetDangKyPage() {
             value={filterPosition}
             onChange={(e) => setFilterPosition(e.target.value)}
           >
-            <option value="all">Tất cả vị trí</option>
-            {companyPositions.map((pos) => (
-              <option key={pos.id} value={pos.id}>
+            <option value="ALL">Tất cả vị trí</option>
+            {positions.map((pos) => (
+              <option key={pos.id} value={String(pos.id)}>
                 {pos.title}
               </option>
             ))}
@@ -147,85 +212,94 @@ export default function DuyetDangKyPage() {
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
           >
-            <option value="all">Mọi trạng thái</option>
-            <option value="pending">Chờ duyệt</option>
-            <option value="approved">Đã duyệt</option>
-            <option value="rejected">Từ chối</option>
+            <option value="ALL">Mọi trạng thái</option>
+            <option value="PENDING">Chờ duyệt</option>
+            <option value="APPROVED">Đã duyệt</option>
+            <option value="REJECTED">Từ chối</option>
           </select>
         </div>
-        <span className="text-muted">{filteredApplicants.length} hồ sơ</span>
+        <span className="text-muted">{filteredApplications.length} hồ sơ</span>
       </div>
 
-      <div className="table-container">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Sinh viên</th>
-              <th scope="col">Vị trí đăng ký</th>
-              <th scope="col">Ngày ĐK</th>
-              <th scope="col">GPA</th>
-              <th scope="col">Trạng thái</th>
-              <th scope="col">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredApplicants.map((sv) => {
-              const pos = positions.find((p) => p.id === sv.positionId);
-              return (
-                <tr key={sv.id}>
+      {filteredApplications.length === 0 ? (
+        <EmptyState
+          icon={<CheckCircleIcon size={22} />}
+          title="Chưa có hồ sơ đăng ký nào"
+          description="Khi sinh viên đăng ký vào các vị trí của doanh nghiệp, hồ sơ sẽ hiển thị tại đây."
+        />
+      ) : (
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Sinh viên</th>
+                <th scope="col">Vị trí đăng ký</th>
+                <th scope="col">Ngày ĐK</th>
+                <th scope="col">GPA</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredApplications.map((app) => (
+                <tr key={app.id}>
                   <td>
-                    <div className="font-semibold text-primary">{sv.name}</div>
+                    <div className="font-semibold text-primary">{app.studentName}</div>
                     <div className="text-muted" style={{ fontSize: '12px' }}>
-                      {sv.mssv} · {sv.major}
+                      {app.studentCode} · {app.studentMajor}
                     </div>
                   </td>
                   <td>
-                    <div className="font-semibold text-primary">
-                      {pos?.title || sv.positionShort}
-                    </div>
+                    <div className="font-semibold text-primary">{app.positionTitle}</div>
                     <div className="text-muted" style={{ fontSize: '12px' }}>
-                      {sv.company}
+                      {app.companyName}
                     </div>
                   </td>
-                  <td>{sv.registeredDate}</td>
-                  <td className="font-semibold text-primary">{sv.gpa}</td>
-                  <td>{statusBadge(sv.approvalStatus)}</td>
+                  <td>{formatDateVN(app.registeredDate)}</td>
+                  <td className="font-semibold text-primary">{app.studentGpa ?? '—'}</td>
+                  <td>
+                    <StatusBadge domain="application" status={app.status} />
+                  </td>
                   <td>
                     <div className="position-actions">
                       <button
                         type="button"
                         className="btn btn-success btn-sm"
-                        disabled={isRegistrationOpen || sv.approvalStatus === 'approved'}
+                        disabled={
+                          isRegistrationOpen || app.status === 'APPROVED' || busyId === app.id
+                        }
                         title={
                           isRegistrationOpen
                             ? 'Chờ Khoa đóng đợt đăng ký để mở khóa thao tác duyệt'
                             : undefined
                         }
-                        onClick={() => updateStudentApproval(sv.id, 'approved')}
+                        onClick={() => handleReview(app, true)}
                       >
                         Duyệt
                       </button>
                       <button
                         type="button"
                         className="btn btn-danger-outline btn-sm"
-                        disabled={isRegistrationOpen || sv.approvalStatus === 'rejected'}
+                        disabled={
+                          isRegistrationOpen || app.status === 'REJECTED' || busyId === app.id
+                        }
                         title={
                           isRegistrationOpen
                             ? 'Chờ Khoa đóng đợt đăng ký để mở khóa thao tác từ chối'
                             : undefined
                         }
-                        onClick={() => updateStudentApproval(sv.id, 'rejected')}
+                        onClick={() => handleReview(app, false)}
                       >
                         Từ chối
                       </button>
                     </div>
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

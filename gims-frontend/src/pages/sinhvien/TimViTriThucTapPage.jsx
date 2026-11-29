@@ -1,51 +1,122 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { applicationApi, batchApi, positionApi } from '../../api/gimsApi';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
 import { SearchIcon } from '../../components/Icons';
 import StatusBadge from '../../components/StatusBadge';
-import { useAppState } from '../../context/AppStateContext';
-import { FIELD_OPTIONS } from '../../data/mockData';
+import { FIELD_OPTIONS } from '../../constants/evaluation';
+import { useToast } from '../../context/ToastContext';
 
 export default function TimViTriThucTapPage() {
-  const { batches, positions, students, registerPosition, cancelRegistration } = useAppState();
+  const { showToast } = useToast();
   const navigate = useNavigate();
+
+  const [activeBatch, setActiveBatch] = useState(null);
+  const [positions, setPositions] = useState([]);
+  const [myApplication, setMyApplication] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [busyId, setBusyId] = useState(null);
 
   const [selectedField, setSelectedField] = useState('Tất cả lĩnh vực');
   const [keyword, setKeyword] = useState('');
   const [detailPositionId, setDetailPositionId] = useState(null);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
-  const activeBatch = batches[0];
-  const me = students.find((s) => s.id === 'sv-1');
-  const registeredId = me?.positionId || null;
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const [batchData, posList, myApp] = await Promise.all([
+        batchApi.getActive().catch(() => null),
+        positionApi.getApproved(),
+        applicationApi.getMy().catch(() => null),
+      ]);
+      setActiveBatch(batchData);
+      setPositions(Array.isArray(posList) ? posList : []);
+      setMyApplication(myApp || null);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const approvedPositions = useMemo(
-    () => positions.filter((p) => p.status === 'approved'),
-    [positions]
-  );
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const registeredId = myApplication?.positionId || null;
+  const canCancel =
+    Boolean(myApplication) &&
+    myApplication.status !== 'APPROVED' &&
+    (activeBatch?.status === 'OPEN' || myApplication.status === 'REJECTED');
 
   const filteredPositions = useMemo(() => {
     const q = keyword.trim().toLowerCase();
-    return approvedPositions.filter((pos) => {
-      const matchField = selectedField === 'Tất cả lĩnh vực' || pos.field === selectedField;
+    return positions.filter((pos) => {
+      const matchField = selectedField === 'Tất cả lĩnh vực' || pos.fieldName === selectedField;
       const matchQuery =
         !q ||
-        pos.title.toLowerCase().includes(q) ||
-        pos.company.toLowerCase().includes(q) ||
-        pos.skills.some((s) => s.toLowerCase().includes(q));
+        (pos.title || '').toLowerCase().includes(q) ||
+        (pos.companyName || '').toLowerCase().includes(q) ||
+        (pos.skills || []).some((s) => s.toLowerCase().includes(q));
       return matchField && matchQuery;
     });
-  }, [approvedPositions, selectedField, keyword]);
+  }, [positions, selectedField, keyword]);
 
   const detailPosition = detailPositionId
-    ? approvedPositions.find((p) => p.id === detailPositionId)
+    ? positions.find((p) => p.id === detailPositionId)
     : null;
+
+  const handleRegister = async (pos) => {
+    setBusyId(pos.id);
+    try {
+      await applicationApi.register(pos.id);
+      showToast(`Đăng ký thành công vị trí "${pos.title}"`, 'success');
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Đăng ký vị trí thất bại'), 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCancel = async () => {
+    try {
+      await applicationApi.cancelMy();
+      showToast('Đã hủy đăng ký vị trí thực tập', 'warning');
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể hủy đăng ký'), 'error');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tải danh sách vị trí thực tập từ cơ sở dữ liệu...
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 
   // Chế độ xem chi tiết một vị trí
   if (detailPosition) {
     const isThisRegistered = registeredId === detailPosition.id;
-    const isOtherRegistered = registeredId && !isThisRegistered;
+    const isOtherRegistered = Boolean(registeredId && !isThisRegistered);
 
     return (
       <div>
@@ -67,13 +138,13 @@ export default function TimViTriThucTapPage() {
                   {detailPosition.title}
                 </h1>
                 <p className="page-subtitle">
-                  {detailPosition.major} · {detailPosition.field}
+                  {detailPosition.majorName} · {detailPosition.fieldName}
                 </p>
               </div>
               <div className="position-actions">
                 {isThisRegistered ? (
                   <>
-                    <StatusBadge status="approved" label="Đã đăng ký" tone="success" />
+                    <StatusBadge domain="application" status={myApplication.status} />
                     <button
                       type="button"
                       className="btn btn-primary"
@@ -81,13 +152,15 @@ export default function TimViTriThucTapPage() {
                     >
                       Xem hồ sơ đăng ký
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger-outline"
-                      onClick={() => setConfirmCancelOpen(true)}
-                    >
-                      Hủy đăng ký
-                    </button>
+                    {canCancel && (
+                      <button
+                        type="button"
+                        className="btn btn-danger-outline"
+                        onClick={() => setConfirmCancelOpen(true)}
+                      >
+                        Hủy đăng ký
+                      </button>
+                    )}
                   </>
                 ) : isOtherRegistered ? (
                   <button
@@ -101,10 +174,10 @@ export default function TimViTriThucTapPage() {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={activeBatch?.status !== 'open'}
-                    onClick={() => registerPosition(detailPosition.id)}
+                    disabled={activeBatch?.status !== 'OPEN' || busyId === detailPosition.id}
+                    onClick={() => handleRegister(detailPosition)}
                   >
-                    Đăng ký vị trí này
+                    {busyId === detailPosition.id ? 'Đang đăng ký...' : 'Đăng ký vị trí này'}
                   </button>
                 )}
               </div>
@@ -113,7 +186,7 @@ export default function TimViTriThucTapPage() {
             <div className="detail-meta-grid">
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Doanh nghiệp</span>
-                <span className="detail-meta-value">{detailPosition.company}</span>
+                <span className="detail-meta-value">{detailPosition.companyName}</span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Địa điểm</span>
@@ -122,12 +195,13 @@ export default function TimViTriThucTapPage() {
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Thời gian</span>
                 <span className="detail-meta-value">
-                  {detailPosition.duration} ({detailPosition.period})
+                  {detailPosition.duration}
+                  {detailPosition.periodText ? ` (${detailPosition.periodText})` : ''}
                 </span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Người hướng dẫn</span>
-                <span className="detail-meta-value">{detailPosition.mentor}</span>
+                <span className="detail-meta-value">{detailPosition.mentorName || '—'}</span>
               </div>
             </div>
 
@@ -139,7 +213,7 @@ export default function TimViTriThucTapPage() {
             <div className="detail-section">
               <div className="detail-section-title">Nhiệm vụ chính</div>
               <ul className="detail-list">
-                {detailPosition.responsibilities.map((item, idx) => (
+                {(detailPosition.responsibilities || []).map((item, idx) => (
                   <li key={idx}>{item}</li>
                 ))}
               </ul>
@@ -148,7 +222,7 @@ export default function TimViTriThucTapPage() {
             <div className="detail-section">
               <div className="detail-section-title">Yêu cầu đối với sinh viên</div>
               <ul className="detail-list">
-                {detailPosition.requirements.map((item, idx) => (
+                {(detailPosition.requirements || []).map((item, idx) => (
                   <li key={idx}>{item}</li>
                 ))}
               </ul>
@@ -157,7 +231,7 @@ export default function TimViTriThucTapPage() {
             <div className="detail-section">
               <div className="detail-section-title">Kỹ năng liên quan</div>
               <div className="skill-tags">
-                {detailPosition.skills.map((skill) => (
+                {(detailPosition.skills || []).map((skill) => (
                   <span key={skill} className="skill-tag">
                     {skill}
                   </span>
@@ -170,7 +244,7 @@ export default function TimViTriThucTapPage() {
         <ConfirmDialog
           isOpen={confirmCancelOpen}
           onClose={() => setConfirmCancelOpen(false)}
-          onConfirm={cancelRegistration}
+          onConfirm={handleCancel}
           title="Hủy đăng ký vị trí thực tập?"
           description={`Bạn có chắc chắn muốn hủy đăng ký vị trí "${detailPosition.title}"? Sau khi hủy, bạn có thể chọn đăng ký một vị trí khác trước hạn.`}
           confirmLabel="Hủy đăng ký"
@@ -185,7 +259,7 @@ export default function TimViTriThucTapPage() {
         <div>
           <h1 className="page-title">Tìm kiếm vị trí thực tập</h1>
           <p className="page-subtitle">
-            Các vị trí tuyển dụng từ doanh nghiệp liên kết với nhà trường
+            Các vị trí tuyển dụng đã được Khoa phê duyệt từ doanh nghiệp liên kết
           </p>
         </div>
         {registeredId && (
@@ -202,13 +276,9 @@ export default function TimViTriThucTapPage() {
       </div>
 
       {activeBatch && (
-        <div className={`info-banner ${activeBatch.status === 'open' ? '' : 'is-warning'}`}>
+        <div className={`info-banner ${activeBatch.status === 'OPEN' ? '' : 'is-warning'}`}>
           <div className="info-banner-title">
-            {activeBatch.name}{' '}
-            <StatusBadge
-              status={activeBatch.status}
-              label={activeBatch.status === 'open' ? 'Đang mở đăng ký' : 'Đã đóng đăng ký'}
-            />
+            {activeBatch.name} <StatusBadge domain="batch" status={activeBatch.status} />
           </div>
           <p className="info-banner-text">{activeBatch.note}</p>
         </div>
@@ -277,10 +347,19 @@ export default function TimViTriThucTapPage() {
                   <div>
                     <div className="position-title-row">
                       <h2 className="position-title">{pos.title}</h2>
-                      {isRegistered && <StatusBadge label="Đã đăng ký" tone="success" />}
+                      {isRegistered && (
+                        <StatusBadge
+                          domain="application"
+                          status={myApplication.status}
+                          label={
+                            myApplication.status === 'APPROVED' ? 'Đã được duyệt' : 'Đã đăng ký'
+                          }
+                          tone={myApplication.status === 'REJECTED' ? 'error' : 'success'}
+                        />
+                      )}
                     </div>
                     <p className="position-meta">
-                      {pos.company} · {pos.location}
+                      {pos.companyName} · {pos.location}
                     </p>
                   </div>
 
@@ -294,13 +373,15 @@ export default function TimViTriThucTapPage() {
                         >
                           Hồ sơ đăng ký
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-danger-outline btn-sm"
-                          onClick={() => setConfirmCancelOpen(true)}
-                        >
-                          Hủy đăng ký
-                        </button>
+                        {canCancel && (
+                          <button
+                            type="button"
+                            className="btn btn-danger-outline btn-sm"
+                            onClick={() => setConfirmCancelOpen(true)}
+                          >
+                            Hủy đăng ký
+                          </button>
+                        )}
                       </>
                     ) : isOtherRegistered ? (
                       <span className="text-muted" style={{ fontSize: '12px' }}>
@@ -310,17 +391,17 @@ export default function TimViTriThucTapPage() {
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        disabled={activeBatch?.status !== 'open'}
-                        onClick={() => registerPosition(pos.id)}
+                        disabled={activeBatch?.status !== 'OPEN' || busyId === pos.id}
+                        onClick={() => handleRegister(pos)}
                       >
-                        Đăng ký
+                        {busyId === pos.id ? 'Đang gửi...' : 'Đăng ký'}
                       </button>
                     )}
                   </div>
                 </div>
 
                 <div className="skill-tags mt-4">
-                  {pos.skills.map((skill) => (
+                  {(pos.skills || []).map((skill) => (
                     <span key={skill} className="skill-tag">
                       {skill}
                     </span>
@@ -349,7 +430,7 @@ export default function TimViTriThucTapPage() {
       <ConfirmDialog
         isOpen={confirmCancelOpen}
         onClose={() => setConfirmCancelOpen(false)}
-        onConfirm={cancelRegistration}
+        onConfirm={handleCancel}
         title="Hủy đăng ký vị trí thực tập?"
         description="Sau khi hủy, vị trí hiện tại sẽ được gỡ khỏi hồ sơ đăng ký và bạn có thể chọn đăng ký một vị trí khác."
         confirmLabel="Hủy đăng ký"

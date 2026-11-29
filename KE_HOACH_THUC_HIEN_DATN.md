@@ -63,10 +63,10 @@ File này là **bảng điều khiển tiến độ trung tâm** của toàn b�
 | **CP-05** | GĐ 2: Backend | API Tuyển dụng & Đăng ký (Đăng/Duyệt vị trí, Tìm kiếm, Ứng tuyển, Duyệt SV) | 06/12/2026 | 6% | ✅ Hoàn thành | 26/11/2026 |
 | **CP-06** | GĐ 2: Backend | API Quá trình thực tập (Giao task, Upload/Tải báo cáo, Nhận xét, Scheduler nhắc hạn) | 10/12/2026 | 6% | ⬜ Chưa làm | — |
 | **CP-07** | GĐ 2: Backend | API Đánh giá (DN 40% + GV 60% = Tổng kết), Thống kê & Xuất Excel/PDF | 13/12/2026 | 6% | ⬜ Chưa làm | — |
-| **CP-08** | GĐ 3: Frontend | Khởi tạo ReactJS (Vite) + Layout chuẩn TLU + Trang Đăng nhập JWT & Auth Guard | 15/12/2026 | 4% | 🔄 Đã có UI, chờ nối API | — |
-| **CP-09** | GĐ 3: Frontend | Frontend 4 màn hình **Sinh viên** kết nối API thật | 17/12/2026 | 5% | 🔄 Đã có UI, chờ nối API | — |
-| **CP-10** | GĐ 3: Frontend | Frontend 5 màn hình **Doanh nghiệp** kết nối API thật | 19/12/2026 | 5% | 🔄 Đã có UI, chờ nối API | — |
-| **CP-11** | GĐ 3: Frontend | Frontend 6 màn hình **Giảng viên / Khoa** (gồm trang `Đợt đăng ký` mới) | 21/12/2026 | 6% | 🔄 Đã đủ UI 6/6, chờ nối API | — |
+| **CP-08** | GĐ 3: Frontend | Khởi tạo ReactJS (Vite) + Layout chuẩn TLU + Trang Đăng nhập JWT & Auth Guard | 15/12/2026 | 4% | ✅ Hoàn thành | 29/11/2026 |
+| **CP-09** | GĐ 3: Frontend | Frontend 4 màn hình **Sinh viên** kết nối API thật | 17/12/2026 | 5% | ✅ Hoàn thành | 29/11/2026 |
+| **CP-10** | GĐ 3: Frontend | Frontend 5 màn hình **Doanh nghiệp** kết nối API thật | 19/12/2026 | 5% | ✅ Hoàn thành | 29/11/2026 |
+| **CP-11** | GĐ 3: Frontend | Frontend 6 màn hình **Giảng viên / Khoa** (gồm trang `Đợt đăng ký` mới) | 21/12/2026 | 6% | ✅ Hoàn thành | 29/11/2026 |
 | **CP-12** | GĐ 4: Kiểm thử | Kiểm thử tích hợp toàn luồng (E2E), sửa lỗi, chụp ảnh giao diện báo cáo | 24/12/2026 | 5% | ⬜ Chưa làm | — |
 | **CP-13** | GĐ 4: UML chi tiết | Hoàn thiện Đặc tả Use Case, Biểu đồ Hoạt động (Activity) & Tuần tự (Sequence) | 27/12/2026 | 5% | ⬜ Chưa làm | — |
 | **CP-14** | GĐ 5: Báo cáo | Viết hoàn chỉnh Báo cáo ĐATN (Word, 5 chương chuẩn TS. Thành) + sửa Phiếu TD | 01/01/2027 | 10% | ⬜ Chưa làm | — |

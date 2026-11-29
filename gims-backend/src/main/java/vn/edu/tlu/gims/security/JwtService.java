@@ -38,17 +38,24 @@ public class JwtService {
                 .compact();
     }
 
+    public String extractValidUsername(String token) {
+        try {
+            Claims claims = parseClaims(token);
+            if (claims.getExpiration() != null && claims.getExpiration().after(new Date())) {
+                return claims.getSubject();
+            }
+            return null;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     public String extractUsername(String token) {
         return parseClaims(token).getSubject();
     }
 
     public boolean isTokenValid(String token) {
-        try {
-            Claims claims = parseClaims(token);
-            return claims.getExpiration() != null && claims.getExpiration().after(new Date());
-        } catch (Exception ex) {
-            return false;
-        }
+        return extractValidUsername(token) != null;
     }
 
     private Claims parseClaims(String token) {

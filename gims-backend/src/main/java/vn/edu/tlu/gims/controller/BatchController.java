@@ -31,19 +31,19 @@ public class BatchController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('FACULTY')")
+    @PreAuthorize("hasRole('GIANGVIEN')")
     public ApiResponse<BatchDto> create(@Valid @RequestBody BatchRequest request) {
         return ApiResponse.ok("Đã tạo đợt đăng ký mới", batchService.createBatch(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('FACULTY')")
+    @PreAuthorize("hasRole('GIANGVIEN')")
     public ApiResponse<BatchDto> update(@PathVariable Long id, @Valid @RequestBody BatchRequest request) {
         return ApiResponse.ok("Đã cập nhật đợt đăng ký", batchService.updateBatch(id, request));
     }
 
     @PatchMapping("/{id}/toggle-status")
-    @PreAuthorize("hasRole('FACULTY')")
+    @PreAuthorize("hasRole('GIANGVIEN')")
     public ApiResponse<BatchDto> toggleStatus(@PathVariable Long id) {
         return ApiResponse.ok("Đã cập nhật trạng thái đợt đăng ký", batchService.toggleStatus(id));
     }

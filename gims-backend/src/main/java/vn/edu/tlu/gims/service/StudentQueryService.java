@@ -99,6 +99,7 @@ public class StudentQueryService {
 
         evaluationRepository.findFirstByStudentIdOrderByIdDesc(sv.getId()).ifPresent((Evaluation ev) -> {
             dto.setCompanyScore(ev.getCompanyScore());
+            dto.setCompanyComment(ev.getCompanyComment());
             dto.setLecturerScore(ev.getLecturerScore());
             dto.setFinalScore(ev.getFinalScore());
             dto.setRankLabel(ev.getRankLabel());

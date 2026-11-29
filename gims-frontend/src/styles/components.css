@@ -492,6 +492,79 @@
   color: var(--gims-status-error-text);
 }
 
+/* Hybrid DateInput (gõ dd/MM/yyyy + nút lịch) */
+.date-input-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.date-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.date-input-text {
+  padding-right: 40px;
+}
+
+.date-input-text.is-invalid {
+  border-color: var(--gims-status-error-text);
+  background: var(--gims-status-error-bg);
+}
+
+.date-input-native {
+  position: absolute;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.date-input-trigger {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--gims-radius-sm);
+  background: transparent;
+  color: var(--gims-text-tertiary);
+  cursor: pointer;
+  transition: background var(--gims-transition-state), color var(--gims-transition-state);
+}
+
+.date-input-trigger:hover:not(:disabled) {
+  background: var(--gims-bg-subtle);
+  color: var(--gims-text-primary);
+}
+
+.page-loading-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gims-bg-page);
+  color: var(--gims-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.page-state-card {
+  padding: var(--gims-space-6);
+  border-radius: var(--gims-radius-lg);
+  background: var(--gims-bg-card);
+  border: 1px solid var(--gims-border-default);
+  color: var(--gims-text-secondary);
+  text-align: center;
+  font-size: 14px;
+}
+
 /* Progress Bar */
 .progress-track {
   width: 100%;

@@ -22,6 +22,7 @@ public class StudentSummaryDto {
     private long totalTasks;
     private int progressPercent;
     private BigDecimal companyScore;
+    private String companyComment;
     private BigDecimal lecturerScore;
     private BigDecimal finalScore;
     private String rankLabel;
@@ -82,6 +83,9 @@ public class StudentSummaryDto {
 
     public BigDecimal getCompanyScore() { return companyScore; }
     public void setCompanyScore(BigDecimal companyScore) { this.companyScore = companyScore; }
+
+    public String getCompanyComment() { return companyComment; }
+    public void setCompanyComment(String companyComment) { this.companyComment = companyComment; }
 
     public BigDecimal getLecturerScore() { return lecturerScore; }
     public void setLecturerScore(BigDecimal lecturerScore) { this.lecturerScore = lecturerScore; }

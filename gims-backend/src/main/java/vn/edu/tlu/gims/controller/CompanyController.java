@@ -42,7 +42,7 @@ public class CompanyController {
     }
 
     @GetMapping("/me/interns")
-    @PreAuthorize("hasRole('COMPANY')")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
     public ApiResponse<List<StudentSummaryDto>> getMyInterns(@AuthenticationPrincipal GimsUserDetails principal) {
         return ApiResponse.ok(studentQueryService.getCompanyInterns(principal.getId()));
     }

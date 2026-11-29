@@ -6,7 +6,7 @@
 
 ## Tổng quan quan hệ giữa các bảng
 
-- `users` 1–1 với `students`, `lecturers` và `companies` (tài khoản đăng nhập theo 3 vai trò `STUDENT`, `COMPANY`, `FACULTY`).
+- `users` 1–1 với `students`, `lecturers` và `companies` (tài khoản đăng nhập theo 3 vai trò `SINHVIEN`, `DOANHNGHIEP`, `GIANGVIEN`).
 - `majors` 1–N với `students` và `internship_positions`.
 - `internship_batches` 1–N với `internship_positions`, `applications`, `tasks`, `evaluations`.
 - `companies` 1–N với `internship_positions`, `tasks`, `evaluations`.
@@ -26,7 +26,7 @@
 | 3 | `password_hash` | `VARCHAR(255)` | `NOT NULL` | Mật khẩu đã mã hóa BCrypt |
 | 4 | `full_name` | `VARCHAR(150)` | `NOT NULL` | Họ tên người dùng hoặc tên đơn vị |
 | 5 | `email` | `VARCHAR(150)` | `NULL` | Email liên hệ |
-| 6 | `role` | `VARCHAR(20)` | `NOT NULL` | Vai trò: `STUDENT`, `COMPANY`, `FACULTY` |
+| 6 | `role` | `VARCHAR(20)` | `NOT NULL` | Vai trò: `SINHVIEN`, `DOANHNGHIEP`, `GIANGVIEN` |
 | 7 | `active` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Trạng thái hoạt động tài khoản |
 | 8 | `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Thời điểm tạo tài khoản |
 

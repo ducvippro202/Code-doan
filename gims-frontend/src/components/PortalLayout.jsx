@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { useAppState } from '../context/AppStateContext';
+import React, { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { applicationApi, positionApi } from '../api/gimsApi';
+import { ROLE_META, ROLES } from '../constants/roles';
+import { useAuth } from '../context/AuthContext';
 import {
   ActivityIcon,
   AwardIcon,
@@ -12,27 +14,57 @@ import {
   FileTextIcon,
   LogOutIcon,
   MenuIcon,
-  RotateCcwIcon,
   SearchIcon,
   StarIcon,
   UsersIcon,
 } from './Icons';
 
 export default function PortalLayout() {
-  const { currentUser, logout, resetDemoData, positions, students } = useAppState();
+  const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingBadgeCount, setPendingBadgeCount] = useState(0);
+
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    let cancelled = false;
+
+    const loadBadgeCount = async () => {
+      try {
+        if (currentUser.role === ROLES.GIANGVIEN) {
+          const list = await positionApi.getForFaculty('PENDING');
+          if (!cancelled) setPendingBadgeCount(Array.isArray(list) ? list.length : 0);
+        } else if (currentUser.role === ROLES.DOANHNGHIEP) {
+          const list = await applicationApi.getCompany({ status: 'PENDING' });
+          if (!cancelled) setPendingBadgeCount(Array.isArray(list) ? list.length : 0);
+        } else {
+          setPendingBadgeCount(0);
+        }
+      } catch {
+        // Bỏ qua lỗi badge để không cản trở trang chính
+      }
+    };
+
+    loadBadgeCount();
+    const handleRefresh = () => loadBadgeCount();
+    window.addEventListener('gims:refresh-badges', handleRefresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('gims:refresh-badges', handleRefresh);
+    };
+  }, [currentUser, location.pathname]);
 
   if (!currentUser) return null;
 
-  const pendingPositionsCount = positions.filter((p) => p.status === 'pending').length;
-  const pendingCompanyApprovals = students.filter(
-    (s) => s.company === 'Viện Khoa học Thủy lợi Việt Nam' && s.approvalStatus === 'pending'
-  ).length;
+  const roleInfo = ROLE_META[currentUser.role] || {
+    label: currentUser.role,
+    sectionLabel: 'Cổng GIMS',
+  };
 
   const menuByRole = {
-    sinhvien: [
+    [ROLES.SINHVIEN]: [
       {
         to: '/sinhvien/tim-vi-tri-thuc-tap',
         label: 'Tìm vị trí thực tập',
@@ -54,7 +86,7 @@ export default function PortalLayout() {
         icon: <AwardIcon />,
       },
     ],
-    doanhnghiep: [
+    [ROLES.DOANHNGHIEP]: [
       {
         to: '/doanhnghiep/vi-tri-tuyen-dung',
         label: 'Vị trí tuyển dụng',
@@ -64,7 +96,7 @@ export default function PortalLayout() {
         to: '/doanhnghiep/duyet-dang-ky',
         label: 'Duyệt đăng ký',
         icon: <CheckCircleIcon />,
-        badge: pendingCompanyApprovals > 0 ? pendingCompanyApprovals : null,
+        badge: pendingBadgeCount > 0 ? pendingBadgeCount : null,
       },
       {
         to: '/doanhnghiep/sinh-vien-thuc-tap',
@@ -82,12 +114,12 @@ export default function PortalLayout() {
         icon: <StarIcon />,
       },
     ],
-    giangvien: [
+    [ROLES.GIANGVIEN]: [
       {
         to: '/giangvien/duyet-vi-tri-tuyen-dung',
         label: 'Duyệt vị trí tuyển dụng',
         icon: <CheckCircleIcon />,
-        badge: pendingPositionsCount > 0 ? pendingPositionsCount : null,
+        badge: pendingBadgeCount > 0 ? pendingBadgeCount : null,
       },
       {
         to: '/giangvien/dot-dang-ky',
@@ -117,13 +149,13 @@ export default function PortalLayout() {
     ],
   };
 
-  const roleSectionLabel = {
-    sinhvien: 'Cổng Sinh viên',
-    doanhnghiep: 'Cổng Doanh nghiệp',
-    giangvien: 'Cổng Giảng viên / Khoa',
-  };
-
   const navItems = menuByRole[currentUser.role] || [];
+  const displayName =
+    currentUser.role === ROLES.DOANHNGHIEP
+      ? currentUser.companyShortName || currentUser.fullName
+      : currentUser.code
+      ? `${currentUser.fullName} (${currentUser.code})`
+      : currentUser.fullName;
 
   const handleToggleSidebar = () => {
     if (window.innerWidth <= 960) {
@@ -135,7 +167,7 @@ export default function PortalLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate('/dang-nhap');
+    navigate('/dang-nhap', { replace: true });
   };
 
   return (
@@ -164,7 +196,7 @@ export default function PortalLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          <div className="sidebar-section-label">{roleSectionLabel[currentUser.role]}</div>
+          <div className="sidebar-section-label">{roleInfo.sectionLabel}</div>
           {navItems.map((item) => (
             <NavLink
               key={item.to}
@@ -181,18 +213,6 @@ export default function PortalLayout() {
             </NavLink>
           ))}
         </nav>
-
-        <div className="sidebar-footer">
-          <button
-            type="button"
-            className="sidebar-footer-btn"
-            onClick={resetDemoData}
-            title="Khôi phục dữ liệu mẫu ban đầu"
-          >
-            <RotateCcwIcon size={16} />
-            <span>Khôi phục dữ liệu mẫu</span>
-          </button>
-        </div>
       </aside>
 
       <div className="portal-main-wrapper">
@@ -213,8 +233,8 @@ export default function PortalLayout() {
 
           <div className="header-right">
             <div className="header-user-info">
-              <span>{currentUser.displayName}</span>
-              <span className="header-role-tag">{currentUser.roleLabel}</span>
+              <span>{displayName}</span>
+              <span className="header-role-tag">{roleInfo.label}</span>
             </div>
             <button
               type="button"

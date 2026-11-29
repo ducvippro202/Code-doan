@@ -1,18 +1,72 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { companyApi } from '../../api/gimsApi';
+import EmptyState from '../../components/EmptyState';
+import { UsersIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
-import { useAppState } from '../../context/AppStateContext';
+import { useToast } from '../../context/ToastContext';
 
 export default function SinhVienThucTapPage() {
-  const { students, positions, showToast } = useAppState();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
+  const [interns, setInterns] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [detailStudent, setDetailStudent] = useState(null);
 
-  const companyInterns = students.filter(
-    (s) => s.company === 'Viện Khoa học Thủy lợi Việt Nam' && s.approvalStatus !== 'rejected'
-  );
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const list = await companyApi.getMyInterns();
+      setInterns(Array.isArray(list) ? list : []);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleCopyEmail = async (email) => {
+    if (!email) {
+      showToast('Sinh viên chưa cập nhật địa chỉ email', 'warning');
+      return;
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(email);
+      }
+      showToast(`Đã sao chép địa chỉ email: ${email}`, 'info');
+    } catch {
+      showToast(`Email sinh viên: ${email}`, 'info');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tải danh sách sinh viên thực tập...
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -20,7 +74,7 @@ export default function SinhVienThucTapPage() {
         <div>
           <h1 className="page-title">Sinh viên thực tập</h1>
           <p className="page-subtitle">
-            {companyInterns.length} sinh viên đang thực tập tại doanh nghiệp
+            {interns.length} sinh viên đang thực tập tại doanh nghiệp
           </p>
         </div>
         <div className="page-header-actions">
@@ -41,32 +95,37 @@ export default function SinhVienThucTapPage() {
         </div>
       </div>
 
-      <div className="positions-stack">
-        {companyInterns.map((sv) => {
-          const pos = positions.find((p) => p.id === sv.positionId);
-          return (
+      {interns.length === 0 ? (
+        <EmptyState
+          icon={<UsersIcon size={22} />}
+          title="Chưa có sinh viên thực tập tại doanh nghiệp"
+          description="Danh sách sinh viên đăng ký và được tiếp nhận sẽ tự động hiển thị tại đây."
+        />
+      ) : (
+        <div className="positions-stack">
+          {interns.map((sv) => (
             <div key={sv.id} className="student-row-card">
               <div className="student-row-main">
-                <div className="avatar-circle">{sv.avatar}</div>
+                <div className="avatar-circle">{sv.avatarLetter || sv.name?.charAt(0) || 'S'}</div>
                 <div>
                   <div className="position-title-row">
                     <span className="font-semibold text-primary">{sv.name}</span>
                     <span className="text-muted" style={{ fontSize: '12px' }}>
-                      {sv.mssv}
+                      {sv.studentCode}
                     </span>
-                    {sv.internStatus === 'Cần theo dõi' && (
-                      <StatusBadge label="Cần chú ý" tone="warning" />
+                    {sv.internStatus === 'NEEDS_ATTENTION' && (
+                      <StatusBadge domain="intern" status="NEEDS_ATTENTION" label="Cần chú ý" />
                     )}
                   </div>
                   <div className="text-muted" style={{ fontSize: '13px', marginTop: '2px' }}>
-                    {sv.major} — {pos?.title || sv.positionShort}
+                    {sv.majorName} — {sv.positionTitle || 'Chưa phân vị trí'}
                   </div>
                 </div>
               </div>
 
               <div className="student-row-progress">
                 <div className="bar-stat-head" style={{ fontSize: '12px' }}>
-                  <span className="font-semibold text-primary">{sv.progress}%</span>
+                  <span className="font-semibold text-primary">{sv.progressPercent}%</span>
                   <span className="text-muted">
                     {sv.submittedTasks}/{sv.totalTasks} nhiệm vụ
                   </span>
@@ -74,9 +133,9 @@ export default function SinhVienThucTapPage() {
                 <div className="progress-track">
                   <div
                     className={`progress-fill ${
-                      sv.progress < 30 ? 'is-low' : sv.progress >= 50 ? 'is-high' : ''
+                      sv.progressPercent < 30 ? 'is-low' : sv.progressPercent >= 50 ? 'is-high' : ''
                     }`}
-                    style={{ width: `${sv.progress}%` }}
+                    style={{ width: `${sv.progressPercent}%` }}
                   />
                 </div>
               </div>
@@ -85,7 +144,7 @@ export default function SinhVienThucTapPage() {
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => showToast(`Đã sao chép địa chỉ email: ${sv.email}`, 'info')}
+                  onClick={() => handleCopyEmail(sv.email)}
                 >
                   Email
                 </button>
@@ -98,9 +157,9 @@ export default function SinhVienThucTapPage() {
                 </button>
               </div>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
 
       <Modal
         isOpen={Boolean(detailStudent)}
@@ -133,31 +192,33 @@ export default function SinhVienThucTapPage() {
             <div className="detail-meta-grid" style={{ marginTop: 0 }}>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Mã sinh viên</span>
-                <span className="detail-meta-value">{detailStudent.mssv}</span>
+                <span className="detail-meta-value">{detailStudent.studentCode}</span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Chuyên ngành</span>
-                <span className="detail-meta-value">{detailStudent.major}</span>
+                <span className="detail-meta-value">{detailStudent.majorName}</span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Email</span>
-                <span className="detail-meta-value">{detailStudent.email}</span>
+                <span className="detail-meta-value">{detailStudent.email || '—'}</span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">GPA</span>
-                <span className="detail-meta-value">{detailStudent.gpa}</span>
+                <span className="detail-meta-value">{detailStudent.gpa ?? '—'}</span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Tiến độ hoàn thành</span>
                 <span className="detail-meta-value">
-                  {detailStudent.progress}% ({detailStudent.submittedTasks}/
+                  {detailStudent.progressPercent}% ({detailStudent.submittedTasks}/
                   {detailStudent.totalTasks} nhiệm vụ)
                 </span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Điểm doanh nghiệp</span>
                 <span className="detail-meta-value">
-                  {detailStudent.companyScore !== null ? `${detailStudent.companyScore}/10` : 'Chưa chấm'}
+                  {detailStudent.companyScore !== null && detailStudent.companyScore !== undefined
+                    ? `${detailStudent.companyScore}/10`
+                    : 'Chưa chấm'}
                 </span>
               </div>
             </div>

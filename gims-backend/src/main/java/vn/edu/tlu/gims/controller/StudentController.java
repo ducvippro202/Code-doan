@@ -22,7 +22,7 @@ public class StudentController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('FACULTY')")
+    @PreAuthorize("hasRole('GIANGVIEN')")
     public ApiResponse<List<StudentSummaryDto>> getAllStudents(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long majorId

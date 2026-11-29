@@ -1,29 +1,86 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { applicationApi, batchApi, positionApi } from '../../api/gimsApi';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
 import { FileTextIcon } from '../../components/Icons';
 import StatusBadge from '../../components/StatusBadge';
-import { useAppState } from '../../context/AppStateContext';
+import { useToast } from '../../context/ToastContext';
+import { formatDateVN } from '../../utils/helpers';
 
 export default function HoSoDangKyPage() {
-  const { batches, positions, students, cancelRegistration } = useAppState();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
+  const [activeBatch, setActiveBatch] = useState(null);
+  const [application, setApplication] = useState(null);
+  const [positionDetail, setPositionDetail] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [showRequirements, setShowRequirements] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
-  const activeBatch = batches[0];
-  const me = students.find((s) => s.id === 'sv-1');
-  const registeredPos = me?.positionId
-    ? positions.find((p) => p.id === me.positionId)
-    : null;
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const [batchData, myApp] = await Promise.all([
+        batchApi.getActive().catch(() => null),
+        applicationApi.getMy(),
+      ]);
+      setActiveBatch(batchData);
+      setApplication(myApp || null);
+      if (myApp?.positionId) {
+        const pos = await positionApi.getById(myApp.positionId).catch(() => null);
+        setPositionDetail(pos);
+      } else {
+        setPositionDetail(null);
+      }
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const approvalBadgeMap = {
-    pending: { label: 'Đã đăng ký (Chờ duyệt)', tone: 'info' },
-    approved: { label: 'Đã được doanh nghiệp duyệt', tone: 'success' },
-    rejected: { label: 'Bị từ chối — Chọn vị trí khác', tone: 'error' },
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleCancel = async () => {
+    try {
+      await applicationApi.cancelMy();
+      showToast('Đã hủy đăng ký vị trí thực tập', 'warning');
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể hủy đăng ký'), 'error');
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tải hồ sơ đăng ký thực tập...
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
+  const canCancel =
+    Boolean(application) &&
+    application.status !== 'APPROVED' &&
+    (activeBatch?.status === 'OPEN' || application.status === 'REJECTED');
 
   return (
     <div>
@@ -36,7 +93,7 @@ export default function HoSoDangKyPage() {
         </div>
       </div>
 
-      {!registeredPos ? (
+      {!application ? (
         <EmptyState
           icon={<FileTextIcon size={22} />}
           title="Bạn chưa đăng ký vị trí thực tập nào"
@@ -57,56 +114,64 @@ export default function HoSoDangKyPage() {
             <div className="position-card-top">
               <div>
                 <h2 className="position-title" style={{ fontSize: '18px' }}>
-                  {registeredPos.title}
+                  {application.positionTitle}
                 </h2>
                 <p className="position-meta">
-                  {registeredPos.company} · {registeredPos.location}
+                  {application.companyName} · {application.location}
                 </p>
               </div>
               <StatusBadge
-                label={approvalBadgeMap[me.approvalStatus]?.label || 'Đã đăng ký'}
-                tone={approvalBadgeMap[me.approvalStatus]?.tone || 'success'}
+                domain="application"
+                status={application.status}
+                label={
+                  application.status === 'PENDING'
+                    ? 'Đã đăng ký (Chờ duyệt)'
+                    : application.status === 'APPROVED'
+                    ? 'Đã được doanh nghiệp duyệt'
+                    : 'Bị từ chối — Chọn vị trí khác'
+                }
               />
             </div>
 
             <div className="summary-info-grid">
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Đợt thực tập</span>
-                <span className="detail-meta-value">{activeBatch?.shortName || 'HK II, 2025–2026'}</span>
+                <span className="detail-meta-value">
+                  {application.batchShortName || activeBatch?.shortName || '—'}
+                </span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Hạn đăng ký</span>
-                <span className="detail-meta-value">{activeBatch?.regEnd || '15/01/2026'}</span>
+                <span className="detail-meta-value">
+                  {formatDateVN(application.batchRegEnd || activeBatch?.regEnd)}
+                </span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Thời gian thực tập</span>
-                <span className="detail-meta-value">{registeredPos.period}</span>
+                <span className="detail-meta-value">{application.periodText || '—'}</span>
               </div>
             </div>
 
-            <div className="info-banner" style={{ marginBottom: '16px' }}>
+            <div className={`info-banner ${application.status === 'APPROVED' ? 'is-success' : ''}`} style={{ marginBottom: '16px' }}>
               <p className="info-banner-text">
-                Bạn có thể hủy hoặc đổi vị trí đến hết{' '}
-                <strong>{activeBatch?.regEnd || '15/01/2026'}</strong>. Sau hạn này Khoa và Doanh
-                nghiệp sẽ duyệt danh sách sinh viên thực tập.
+                {application.status === 'APPROVED'
+                  ? 'Hồ sơ của bạn đã được doanh nghiệp duyệt tiếp nhận. Bạn có thể chuyển sang mục Quá trình thực tập để xem nhiệm vụ được giao.'
+                  : activeBatch?.status === 'OPEN'
+                  ? `Bạn có thể hủy hoặc đổi vị trí đến hết ${formatDateVN(application.batchRegEnd || activeBatch?.regEnd)}. Sau khi Khoa đóng đợt, Doanh nghiệp sẽ duyệt danh sách sinh viên.`
+                  : 'Đợt đăng ký đã đóng và đang chờ doanh nghiệp phê duyệt danh sách.'}
               </p>
             </div>
 
             <div className="position-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowRequirements((prev) => !prev)}
-              >
-                {showRequirements ? 'Ẩn yêu cầu vị trí' : 'Xem yêu cầu vị trí'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => navigate('/sinhvien/tim-vi-tri-thuc-tap')}
-              >
-                Đổi vị trí
-              </button>
+              {positionDetail && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowRequirements((prev) => !prev)}
+                >
+                  {showRequirements ? 'Ẩn yêu cầu vị trí' : 'Xem yêu cầu vị trí'}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -114,47 +179,50 @@ export default function HoSoDangKyPage() {
               >
                 Sang quá trình thực tập →
               </button>
-              <button
-                type="button"
-                className="btn btn-danger-outline"
-                onClick={() => setConfirmCancelOpen(true)}
-              >
-                Hủy đăng ký
-              </button>
+              {canCancel && (
+                <button
+                  type="button"
+                  className="btn btn-danger-outline"
+                  onClick={() => setConfirmCancelOpen(true)}
+                >
+                  Hủy đăng ký
+                </button>
+              )}
             </div>
 
-            {showRequirements && (
+            {showRequirements && positionDetail && (
               <div className="mt-6">
                 <div className="detail-meta-grid">
                   <div className="detail-meta-item">
                     <span className="detail-meta-label">Doanh nghiệp</span>
-                    <span className="detail-meta-value">{registeredPos.company}</span>
+                    <span className="detail-meta-value">{positionDetail.companyName}</span>
                   </div>
                   <div className="detail-meta-item">
                     <span className="detail-meta-label">Địa điểm</span>
-                    <span className="detail-meta-value">{registeredPos.location}</span>
+                    <span className="detail-meta-value">{positionDetail.location}</span>
                   </div>
                   <div className="detail-meta-item">
                     <span className="detail-meta-label">Thời gian</span>
                     <span className="detail-meta-value">
-                      {registeredPos.duration} ({registeredPos.period})
+                      {positionDetail.duration}
+                      {positionDetail.periodText ? ` (${positionDetail.periodText})` : ''}
                     </span>
                   </div>
                   <div className="detail-meta-item">
                     <span className="detail-meta-label">Người hướng dẫn</span>
-                    <span className="detail-meta-value">{registeredPos.mentor}</span>
+                    <span className="detail-meta-value">{positionDetail.mentorName || '—'}</span>
                   </div>
                 </div>
 
                 <div className="detail-section">
                   <div className="detail-section-title">Mô tả công việc</div>
-                  <p className="text-secondary">{registeredPos.description}</p>
+                  <p className="text-secondary">{positionDetail.description}</p>
                 </div>
 
                 <div className="detail-section">
                   <div className="detail-section-title">Nhiệm vụ chính</div>
                   <ul className="detail-list">
-                    {registeredPos.responsibilities.map((item, idx) => (
+                    {(positionDetail.responsibilities || []).map((item, idx) => (
                       <li key={idx}>{item}</li>
                     ))}
                   </ul>
@@ -163,7 +231,7 @@ export default function HoSoDangKyPage() {
                 <div className="detail-section">
                   <div className="detail-section-title">Yêu cầu đối với sinh viên</div>
                   <ul className="detail-list">
-                    {registeredPos.requirements.map((item, idx) => (
+                    {(positionDetail.requirements || []).map((item, idx) => (
                       <li key={idx}>{item}</li>
                     ))}
                   </ul>
@@ -172,7 +240,7 @@ export default function HoSoDangKyPage() {
                 <div className="detail-section">
                   <div className="detail-section-title">Kỹ năng liên quan</div>
                   <div className="skill-tags">
-                    {registeredPos.skills.map((skill) => (
+                    {(positionDetail.skills || []).map((skill) => (
                       <span key={skill} className="skill-tag">
                         {skill}
                       </span>
@@ -188,7 +256,7 @@ export default function HoSoDangKyPage() {
       <ConfirmDialog
         isOpen={confirmCancelOpen}
         onClose={() => setConfirmCancelOpen(false)}
-        onConfirm={cancelRegistration}
+        onConfirm={handleCancel}
         title="Hủy đăng ký vị trí thực tập?"
         description="Bạn có chắc muốn hủy đăng ký vị trí hiện tại? Bạn có thể chọn đăng ký vị trí khác tại trang Tìm vị trí thực tập."
         confirmLabel="Xác nhận hủy"

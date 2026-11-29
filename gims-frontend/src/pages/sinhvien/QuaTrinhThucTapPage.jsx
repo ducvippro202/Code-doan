@@ -1,41 +1,142 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { applicationApi, submissionApi, taskApi } from '../../api/gimsApi';
+import EmptyState from '../../components/EmptyState';
+import { ClipboardCheckIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
-import { useAppState } from '../../context/AppStateContext';
+import { useToast } from '../../context/ToastContext';
+import { formatDateTimeVN, formatDateVN } from '../../utils/helpers';
 
 export default function QuaTrinhThucTapPage() {
-  const { positions, students, tasks, submitStudentTask } = useAppState();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const me = students.find((s) => s.id === 'sv-1');
-  const registeredPos = positions.find((p) => p.id === (me?.positionId || 'pos-1')) || positions[0];
+  const [application, setApplication] = useState(null);
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const [viewTask, setViewTask] = useState(null);
   const [submitTask, setSubmitTask] = useState(null);
   const [viewSubmissionTask, setViewSubmissionTask] = useState(null);
 
-  const [selectedFileName, setSelectedFileName] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
   const [noteInput, setNoteInput] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const submittedCount = tasks.filter((t) => t.studentStatus === 'Đã nộp').length;
-  const progressPct = Math.round((submittedCount / Math.max(1, tasks.length)) * 100);
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const [myApp, myTasks] = await Promise.all([
+        applicationApi.getMy().catch(() => null),
+        taskApi.getMy().catch(() => []),
+      ]);
+      setApplication(myApp || null);
+      setTasks(Array.isArray(myTasks) ? myTasks : []);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const openSubmitModal = (task) => {
     setSubmitTask(task);
-    setSelectedFileName(task.submissionFile || '');
-    setNoteInput(task.submissionNote || '');
+    setSelectedFile(null);
+    setNoteInput(task.mySubmission?.studentNote || '');
   };
 
-  const handleConfirmSubmit = (event) => {
+  const handleConfirmSubmit = async (event) => {
     event.preventDefault();
     if (!submitTask) return;
-    submitStudentTask(
-      submitTask.id,
-      selectedFileName || `BaoCao_${submitTask.id}_NguyenVanAn.pdf`,
-      noteInput.trim()
+    if (!selectedFile) {
+      showToast('Vui lòng chọn tệp báo cáo để tải lên', 'warning');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await submissionApi.submit(submitTask.id, selectedFile, noteInput.trim());
+      showToast('Nộp báo cáo thực tập thành công', 'success');
+      setSubmitTask(null);
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Nộp bài thất bại'), 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDownload = async (submission) => {
+    try {
+      await submissionApi.download(submission.id, submission.fileName);
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể tải tệp báo cáo'), 'warning');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tải quá trình thực tập...
+      </div>
     );
-    setSubmitTask(null);
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
+  if (!application) {
+    return (
+      <div>
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Quá trình thực tập</h1>
+            <p className="page-subtitle">
+              Nhiệm vụ, yêu cầu và bài nộp trong suốt kỳ thực tập
+            </p>
+          </div>
+        </div>
+        <EmptyState
+          icon={<ClipboardCheckIcon size={22} />}
+          title="Chưa có dữ liệu quá trình thực tập"
+          description="Bạn cần đăng ký vị trí thực tập để nhận nhiệm vụ và nộp báo cáo từ doanh nghiệp."
+          action={
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate('/sinhvien/tim-vi-tri-thuc-tap')}
+            >
+              Tìm vị trí thực tập
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const submittedCount = tasks.filter((t) => Boolean(t.mySubmission)).length;
+  const progressPct = tasks.length > 0 ? Math.round((submittedCount / tasks.length) * 100) : 0;
+
+  const resolveStudentTaskStatus = (task) => {
+    if (task.mySubmission) return task.mySubmission.status;
+    if (task.status === 'UPCOMING') return 'NOT_OPEN';
+    return 'NOT_SUBMITTED';
   };
 
   return (
@@ -63,15 +164,15 @@ export default function QuaTrinhThucTapPage() {
           <div className="summary-info-grid" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}>
             <div className="detail-meta-item">
               <span className="detail-meta-label">Vị trí</span>
-              <span className="detail-meta-value">{registeredPos.title}</span>
+              <span className="detail-meta-value">{application.positionTitle}</span>
             </div>
             <div className="detail-meta-item">
               <span className="detail-meta-label">Doanh nghiệp</span>
-              <span className="detail-meta-value">{registeredPos.company}</span>
+              <span className="detail-meta-value">{application.companyName}</span>
             </div>
             <div className="detail-meta-item">
               <span className="detail-meta-label">Thời gian</span>
-              <span className="detail-meta-value">{registeredPos.period}</span>
+              <span className="detail-meta-value">{application.periodText || '—'}</span>
             </div>
           </div>
 
@@ -83,62 +184,79 @@ export default function QuaTrinhThucTapPage() {
           </div>
           <div className="progress-track">
             <div
-              className={`progress-fill ${progressPct >= 60 ? 'is-high' : progressPct < 30 ? 'is-low' : ''}`}
+              className={`progress-fill ${
+                progressPct >= 60 ? 'is-high' : progressPct < 30 ? 'is-low' : ''
+              }`}
               style={{ width: `${progressPct}%` }}
             />
           </div>
         </div>
       </div>
 
-      <div className="positions-stack">
-        {tasks.map((task) => (
-          <article key={task.id} className="task-card">
-            <div className="task-card-header">
-              <div>
-                <h2 className="position-title">{task.title}</h2>
-                <p className="position-meta">
-                  Deadline: <strong>{task.deadline}</strong>
-                  {task.submittedAt && ` · Đã nộp ngày ${task.submittedAt}`}
-                </p>
-                <p className="text-secondary mt-2" style={{ marginBottom: 0, fontSize: '13px' }}>
-                  {task.description}
-                </p>
-              </div>
-              <StatusBadge status={task.studentStatus} />
-            </div>
+      {tasks.length === 0 ? (
+        <EmptyState
+          icon={<ClipboardCheckIcon size={22} />}
+          title="Doanh nghiệp chưa giao nhiệm vụ nào"
+          description="Khi doanh nghiệp tạo nhiệm vụ hoặc mốc báo cáo mới, danh sách sẽ tự động hiển thị tại đây."
+        />
+      ) : (
+        <div className="positions-stack">
+          {tasks.map((task) => {
+            const subStatus = resolveStudentTaskStatus(task);
+            const hasSubmitted = Boolean(task.mySubmission);
+            const canSubmit = task.status === 'OPEN';
 
-            <div className="task-card-footer">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setViewTask(task)}
-              >
-                Xem yêu cầu
-              </button>
+            return (
+              <article key={task.id} className="task-card">
+                <div className="task-card-header">
+                  <div>
+                    <h2 className="position-title">{task.title}</h2>
+                    <p className="position-meta">
+                      Deadline: <strong>{formatDateVN(task.deadline)}</strong>
+                      {hasSubmitted &&
+                        ` · Đã nộp lúc ${formatDateTimeVN(task.mySubmission.submittedAt)}`}
+                    </p>
+                    <p className="text-secondary mt-2" style={{ marginBottom: 0, fontSize: '13px' }}>
+                      {task.description}
+                    </p>
+                  </div>
+                  <StatusBadge domain="submission" status={subStatus} />
+                </div>
 
-              {task.studentStatus === 'Đã nộp' && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setViewSubmissionTask(task)}
-                >
-                  Xem bài nộp
-                </button>
-              )}
+                <div className="task-card-footer">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setViewTask(task)}
+                  >
+                    Xem yêu cầu
+                  </button>
 
-              {task.studentStatus === 'Chờ nộp' && (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => openSubmitModal(task)}
-                >
-                  Nộp bài
-                </button>
-              )}
-            </div>
-          </article>
-        ))}
-      </div>
+                  {hasSubmitted && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setViewSubmissionTask(task)}
+                    >
+                      Xem bài nộp
+                    </button>
+                  )}
+
+                  {canSubmit && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => openSubmitModal(task)}
+                    >
+                      {hasSubmitted ? 'Nộp lại bài' : 'Nộp bài'}
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       {/* Modal Xem yêu cầu nhiệm vụ */}
       <Modal
@@ -154,8 +272,8 @@ export default function QuaTrinhThucTapPage() {
         {viewTask && (
           <div>
             <p className="text-muted">
-              Deadline: <strong>{viewTask.deadline}</strong> · Trạng thái:{' '}
-              <StatusBadge status={viewTask.studentStatus} />
+              Deadline: <strong>{formatDateVN(viewTask.deadline)}</strong> · Trạng thái:{' '}
+              <StatusBadge domain="submission" status={resolveStudentTaskStatus(viewTask)} />
             </p>
             <div className="detail-section">
               <div className="detail-section-title">Mô tả tổng quan</div>
@@ -164,7 +282,7 @@ export default function QuaTrinhThucTapPage() {
             <div className="detail-section">
               <div className="detail-section-title">Yêu cầu chi tiết cần hoàn thành</div>
               <ul className="detail-list">
-                {viewTask.detailedRequirements.map((req, idx) => (
+                {(viewTask.requirements || []).map((req, idx) => (
                   <li key={idx}>{req}</li>
                 ))}
               </ul>
@@ -187,8 +305,13 @@ export default function QuaTrinhThucTapPage() {
             >
               Hủy
             </button>
-            <button type="submit" form="submit-task-form" className="btn btn-primary">
-              Xác nhận nộp bài
+            <button
+              type="submit"
+              form="submit-task-form"
+              className="btn btn-primary"
+              disabled={submitting}
+            >
+              {submitting ? 'Đang tải lên...' : 'Xác nhận nộp bài'}
             </button>
           </>
         }
@@ -203,19 +326,15 @@ export default function QuaTrinhThucTapPage() {
                 id="task-file-input"
                 type="file"
                 className="form-input"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) setSelectedFileName(file.name);
-                }}
+                accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.dwg,.zip,.rar,.png,.jpg,.jpeg"
+                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                required
               />
-              {selectedFileName && (
-                <span className="form-help">Tệp đã chọn: {selectedFileName}</span>
-              )}
-              {!selectedFileName && (
-                <span className="form-help">
-                  Hỗ trợ PDF, DOCX, PPTX, DWG, ZIP (hoặc gửi nhanh tên tệp demo mặc định).
-                </span>
-              )}
+              <span className="form-help">
+                {selectedFile
+                  ? `Tệp đã chọn: ${selectedFile.name}`
+                  : 'Hỗ trợ PDF, DOCX, PPTX, XLSX, DWG, ZIP, RAR, PNG, JPG (tối đa 20MB).'}
+              </span>
             </div>
 
             <div className="form-group">
@@ -240,28 +359,39 @@ export default function QuaTrinhThucTapPage() {
         onClose={() => setViewSubmissionTask(null)}
         title={`Bài nộp: ${viewSubmissionTask?.title || ''}`}
         footer={
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setViewSubmissionTask(null)}
-          >
-            Đóng
-          </button>
+          <>
+            {viewSubmissionTask?.mySubmission && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => handleDownload(viewSubmissionTask.mySubmission)}
+              >
+                Tải tệp đã nộp
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setViewSubmissionTask(null)}
+            >
+              Đóng
+            </button>
+          </>
         }
       >
-        {viewSubmissionTask && (
+        {viewSubmissionTask?.mySubmission && (
           <div>
             <div className="detail-meta-grid" style={{ marginTop: 0 }}>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Tệp đã nộp</span>
                 <span className="detail-meta-value">
-                  {viewSubmissionTask.submissionFile || 'Chưa có tệp'}
+                  {viewSubmissionTask.mySubmission.fileName}
                 </span>
               </div>
               <div className="detail-meta-item">
-                <span className="detail-meta-label">Ngày nộp</span>
+                <span className="detail-meta-label">Thời điểm nộp</span>
                 <span className="detail-meta-value">
-                  {viewSubmissionTask.submittedAt || '—'}
+                  {formatDateTimeVN(viewSubmissionTask.mySubmission.submittedAt)}
                 </span>
               </div>
             </div>
@@ -269,7 +399,7 @@ export default function QuaTrinhThucTapPage() {
             <div className="detail-section">
               <div className="detail-section-title">Ghi chú của sinh viên</div>
               <p className="text-secondary">
-                {viewSubmissionTask.submissionNote || 'Không có ghi chú đính kèm.'}
+                {viewSubmissionTask.mySubmission.studentNote || 'Không có ghi chú đính kèm.'}
               </p>
             </div>
 
@@ -277,7 +407,7 @@ export default function QuaTrinhThucTapPage() {
               <div className="detail-section-title">Nhận xét từ doanh nghiệp</div>
               <div className="info-banner" style={{ marginBottom: 0 }}>
                 <p className="info-banner-text">
-                  {viewSubmissionTask.companyFeedback ||
+                  {viewSubmissionTask.mySubmission.companyFeedback ||
                     'Doanh nghiệp chưa cập nhật nhận xét cho bài nộp này.'}
                 </p>
               </div>

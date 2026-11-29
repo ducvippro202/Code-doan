@@ -10,6 +10,8 @@ public class LoginResponse {
     private String role;
     private String code;
     private Long profileId;
+    private String companyName;
+    private String companyShortName;
 
     public LoginResponse() {}
 
@@ -39,4 +41,10 @@ public class LoginResponse {
 
     public Long getProfileId() { return profileId; }
     public void setProfileId(Long profileId) { this.profileId = profileId; }
+
+    public String getCompanyName() { return companyName; }
+    public void setCompanyName(String companyName) { this.companyName = companyName; }
+
+    public String getCompanyShortName() { return companyShortName; }
+    public void setCompanyShortName(String companyShortName) { this.companyShortName = companyShortName; }
 }

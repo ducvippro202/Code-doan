@@ -25,6 +25,7 @@ public class PositionDto {
     private Integer quota;
     private long registeredCount;
     private long approvedCount;
+    private long pendingCount;
     private String status;
     private String rejectionReason;
     private List<String> skills;
@@ -33,7 +34,12 @@ public class PositionDto {
     private List<String> requirements;
     private LocalDate submittedDate;
 
-    public static PositionDto fromEntity(InternshipPosition p, long registeredCount, long approvedCount) {
+    public static PositionDto fromEntity(
+            InternshipPosition p,
+            long registeredCount,
+            long approvedCount,
+            long pendingCount
+    ) {
         PositionDto dto = new PositionDto();
         dto.setId(p.getId());
         dto.setCompanyId(p.getCompany().getId());
@@ -52,6 +58,7 @@ public class PositionDto {
         dto.setQuota(p.getQuota());
         dto.setRegisteredCount(registeredCount);
         dto.setApprovedCount(approvedCount);
+        dto.setPendingCount(pendingCount);
         dto.setStatus(p.getStatus().name());
         dto.setRejectionReason(p.getRejectionReason());
         dto.setSkills(splitText(p.getSkillsText(), ","));
@@ -120,6 +127,9 @@ public class PositionDto {
 
     public long getApprovedCount() { return approvedCount; }
     public void setApprovedCount(long approvedCount) { this.approvedCount = approvedCount; }
+
+    public long getPendingCount() { return pendingCount; }
+    public void setPendingCount(long pendingCount) { this.pendingCount = pendingCount; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

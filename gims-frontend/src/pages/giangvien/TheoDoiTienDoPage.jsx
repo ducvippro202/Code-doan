@@ -1,14 +1,54 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { studentApi } from '../../api/gimsApi';
 import StatusBadge from '../../components/StatusBadge';
-import { useAppState } from '../../context/AppStateContext';
 
 export default function TheoDoiTienDoPage() {
-  const { students } = useAppState();
   const navigate = useNavigate();
 
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const list = await studentApi.getAll();
+      setStudents(Array.isArray(list) ? list : []);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tải dữ liệu tiến độ thực tập...
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
   const averageProgress = Math.round(
-    students.reduce((sum, sv) => sum + sv.progress, 0) / Math.max(1, students.length)
+    students.reduce((sum, sv) => sum + (sv.progressPercent || 0), 0) / Math.max(1, students.length)
   );
 
   return (
@@ -49,19 +89,19 @@ export default function TheoDoiTienDoPage() {
         {students.map((sv) => (
           <div key={sv.id} className="student-row-card">
             <div className="student-row-main">
-              <div className="avatar-circle">{sv.avatar}</div>
+              <div className="avatar-circle">{sv.avatarLetter || sv.name?.charAt(0) || 'S'}</div>
               <div>
                 <div className="position-title-row">
                   <span className="font-semibold text-primary">{sv.name}</span>
                   <span className="text-muted" style={{ fontSize: '12px' }}>
-                    {sv.mssv}
+                    {sv.studentCode}
                   </span>
-                  {sv.internStatus === 'Cần theo dõi' && (
-                    <StatusBadge label="Chú ý" tone="warning" />
+                  {sv.internStatus === 'NEEDS_ATTENTION' && (
+                    <StatusBadge domain="intern" status="NEEDS_ATTENTION" label="Chú ý" />
                   )}
                 </div>
                 <div className="text-muted" style={{ fontSize: '13px', marginTop: '2px' }}>
-                  {sv.companyShort || 'Chưa có'} — {sv.positionShort}
+                  {sv.companyShortName || 'Chưa có'} — {sv.positionTitle || 'Chưa đăng ký'}
                 </div>
               </div>
             </div>
@@ -69,14 +109,18 @@ export default function TheoDoiTienDoPage() {
             <div className="student-row-progress">
               <div className="bar-stat-head" style={{ fontSize: '12px' }}>
                 <span className="text-muted">Tiến độ</span>
-                <span className="font-semibold text-primary">{sv.progress}%</span>
+                <span className="font-semibold text-primary">{sv.progressPercent}%</span>
               </div>
               <div className="progress-track">
                 <div
                   className={`progress-fill ${
-                    sv.progress < 30 ? 'is-low' : sv.progress >= 60 ? 'is-high' : ''
+                    sv.progressPercent < 30
+                      ? 'is-low'
+                      : sv.progressPercent >= 60
+                      ? 'is-high'
+                      : ''
                   }`}
-                  style={{ width: `${sv.progress}%` }}
+                  style={{ width: `${sv.progressPercent}%` }}
                 />
               </div>
             </div>
@@ -85,13 +129,17 @@ export default function TheoDoiTienDoPage() {
               <div className="score-mini">
                 <div className="score-mini-label">Điểm DN</div>
                 <div className="score-mini-val">
-                  {sv.companyScore !== null ? sv.companyScore : '—'}
+                  {sv.companyScore !== null && sv.companyScore !== undefined
+                    ? sv.companyScore
+                    : '—'}
                 </div>
               </div>
               <div className="score-mini">
                 <div className="score-mini-label">Điểm GV</div>
                 <div className="score-mini-val">
-                  {sv.lecturerScore !== null ? sv.lecturerScore : '—'}
+                  {sv.lecturerScore !== null && sv.lecturerScore !== undefined
+                    ? sv.lecturerScore
+                    : '—'}
                 </div>
               </div>
             </div>

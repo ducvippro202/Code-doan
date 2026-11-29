@@ -1,9 +1,9 @@
 import React from 'react';
-import { useAppState } from '../context/AppStateContext';
+import { useToast } from '../context/ToastContext';
 import { CloseIcon } from './Icons';
 
 export default function ToastContainer() {
-  const { toasts, dismissToast } = useAppState();
+  const { toasts, dismissToast } = useToast();
 
   if (toasts.length === 0) return null;
 

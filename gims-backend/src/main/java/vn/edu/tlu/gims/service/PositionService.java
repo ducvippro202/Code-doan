@@ -1,5 +1,6 @@
 package vn.edu.tlu.gims.service;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.tlu.gims.dto.position.PositionDto;
@@ -10,12 +11,14 @@ import vn.edu.tlu.gims.entity.InternshipPosition;
 import vn.edu.tlu.gims.entity.Major;
 import vn.edu.tlu.gims.entity.enums.ApplicationStatus;
 import vn.edu.tlu.gims.entity.enums.PositionStatus;
+import vn.edu.tlu.gims.entity.enums.Role;
 import vn.edu.tlu.gims.exception.BusinessException;
 import vn.edu.tlu.gims.exception.ResourceNotFoundException;
 import vn.edu.tlu.gims.repository.ApplicationRepository;
 import vn.edu.tlu.gims.repository.CompanyRepository;
 import vn.edu.tlu.gims.repository.InternshipPositionRepository;
 import vn.edu.tlu.gims.repository.MajorRepository;
+import vn.edu.tlu.gims.security.GimsUserDetails;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -64,9 +67,20 @@ public class PositionService {
     }
 
     @Transactional(readOnly = true)
-    public PositionDto getById(Long id) {
+    public PositionDto getById(Long id, GimsUserDetails principal) {
         InternshipPosition pos = positionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí tuyển dụng ID=" + id));
+
+        if (principal != null && principal.getRole() != Role.GIANGVIEN && pos.getStatus() != PositionStatus.APPROVED) {
+            if (principal.getRole() == Role.DOANHNGHIEP) {
+                Company company = companyRepository.findByUserId(principal.getId()).orElse(null);
+                if (company == null || !pos.getCompany().getId().equals(company.getId())) {
+                    throw new AccessDeniedException("Bạn không có quyền xem vị trí chưa công khai của doanh nghiệp khác");
+                }
+            } else {
+                throw new AccessDeniedException("Vị trí tuyển dụng này chưa được Khoa duyệt công khai");
+            }
+        }
         return toDto(pos);
     }
 
@@ -100,21 +114,23 @@ public class PositionService {
 
     @Transactional
     public PositionDto updatePosition(Long companyUserId, Long positionId, PositionRequest req) {
-        Company company = companyRepository.findByUserId(companyUserId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
-        InternshipPosition pos = positionRepository.findById(positionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí ID=" + positionId));
-        if (!pos.getCompany().getId().equals(company.getId())) {
-            throw new BusinessException("Bạn không có quyền chỉnh sửa vị trí của doanh nghiệp khác");
-        }
+        InternshipPosition pos = getOwnedPosition(companyUserId, positionId);
         Major major = majorRepository.findById(req.getMajorId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên ngành ID=" + req.getMajorId()));
 
+        long approvedCount = applicationRepository.countByPositionIdAndStatus(pos.getId(), ApplicationStatus.APPROVED);
+        if (req.getQuota() < approvedCount) {
+            throw new BusinessException("Chỉ tiêu mới (" + req.getQuota() + ") không được nhỏ hơn số sinh viên đã duyệt (" + approvedCount + ")");
+        }
+
         pos.setMajor(major);
         applyRequest(pos, req, pos.getBatch());
-        if (req.isSubmitForApproval() && pos.getStatus() == PositionStatus.DRAFT) {
+        if (req.isSubmitForApproval()) {
             pos.setStatus(PositionStatus.PENDING);
+            pos.setRejectionReason(null);
             pos.setSubmittedDate(LocalDate.now());
+        } else if (pos.getStatus() == PositionStatus.REJECTED) {
+            pos.setStatus(PositionStatus.DRAFT);
         }
         return toDto(positionRepository.save(pos));
     }
@@ -122,6 +138,9 @@ public class PositionService {
     @Transactional
     public PositionDto submitForApproval(Long companyUserId, Long positionId) {
         InternshipPosition pos = getOwnedPosition(companyUserId, positionId);
+        if (pos.getStatus() == PositionStatus.APPROVED) {
+            throw new BusinessException("Vị trí này đã được Khoa phê duyệt");
+        }
         pos.setStatus(PositionStatus.PENDING);
         pos.setRejectionReason(null);
         pos.setSubmittedDate(LocalDate.now());
@@ -139,7 +158,12 @@ public class PositionService {
     public List<PositionDto> getPositionsForFaculty(String statusFilter) {
         List<InternshipPosition> list = positionRepository.findByStatusNotOrderByIdDesc(PositionStatus.DRAFT);
         if (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter)) {
-            PositionStatus st = PositionStatus.valueOf(statusFilter.trim().toUpperCase());
+            PositionStatus st;
+            try {
+                st = PositionStatus.valueOf(statusFilter.trim().toUpperCase());
+            } catch (IllegalArgumentException ex) {
+                throw new BusinessException("Trạng thái lọc vị trí không hợp lệ: " + statusFilter);
+            }
             list = list.stream().filter(p -> p.getStatus() == st).toList();
         }
         return list.stream().map(this::toDto).toList();
@@ -161,8 +185,11 @@ public class PositionService {
     public PositionDto rejectPosition(Long positionId, String reason) {
         InternshipPosition pos = positionRepository.findById(positionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí ID=" + positionId));
+        if (pos.getStatus() == PositionStatus.DRAFT) {
+            throw new BusinessException("Không thể từ chối vị trí đang ở trạng thái bản nháp");
+        }
         pos.setStatus(PositionStatus.REJECTED);
-        pos.setRejectionReason(reason);
+        pos.setRejectionReason(reason != null ? reason.trim() : null);
         return toDto(positionRepository.save(pos));
     }
 
@@ -172,7 +199,7 @@ public class PositionService {
         InternshipPosition pos = positionRepository.findById(positionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí ID=" + positionId));
         if (!pos.getCompany().getId().equals(company.getId())) {
-            throw new BusinessException("Bạn không có quyền thao tác vị trí của doanh nghiệp khác");
+            throw new AccessDeniedException("Bạn không có quyền thao tác vị trí của doanh nghiệp khác");
         }
         return pos;
     }
@@ -197,6 +224,7 @@ public class PositionService {
     private PositionDto toDto(InternshipPosition pos) {
         long regCount = applicationRepository.countByPositionId(pos.getId());
         long appCount = applicationRepository.countByPositionIdAndStatus(pos.getId(), ApplicationStatus.APPROVED);
-        return PositionDto.fromEntity(pos, regCount, appCount);
+        long pendingCount = applicationRepository.countByPositionIdAndStatus(pos.getId(), ApplicationStatus.PENDING);
+        return PositionDto.fromEntity(pos, regCount, appCount, pendingCount);
     }
 }

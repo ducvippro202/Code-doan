@@ -1,5 +1,6 @@
 package vn.edu.tlu.gims.service;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.tlu.gims.dto.application.ApplicationDto;
@@ -67,6 +68,9 @@ public class ApplicationService {
         if (position.getStatus() != PositionStatus.APPROVED) {
             throw new BusinessException("Vị trí thực tập này chưa được Khoa duyệt hoặc đã ngừng tuyển");
         }
+        if (!position.getBatch().getId().equals(batch.getId())) {
+            throw new BusinessException("Vị trí thực tập này không thuộc đợt đăng ký hiện hành");
+        }
 
         Optional<Application> existing = applicationRepository.findByStudentIdAndBatchId(student.getId(), batch.getId());
         if (existing.isPresent()) {
@@ -100,6 +104,9 @@ public class ApplicationService {
         if (app.getStatus() == ApplicationStatus.APPROVED) {
             throw new BusinessException("Hồ sơ đã được doanh nghiệp duyệt tiếp nhận, không thể tự hủy");
         }
+        if (batch.getStatus() != BatchStatus.OPEN && app.getStatus() != ApplicationStatus.REJECTED) {
+            throw new BusinessException("Đợt đăng ký đã đóng, không thể tự hủy hồ sơ đang chờ duyệt");
+        }
         applicationRepository.delete(app);
     }
 
@@ -124,7 +131,10 @@ public class ApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ đăng ký ID=" + applicationId));
 
         if (!app.getPosition().getCompany().getId().equals(company.getId())) {
-            throw new BusinessException("Bạn không có quyền duyệt hồ sơ thuộc doanh nghiệp khác");
+            throw new AccessDeniedException("Bạn không có quyền duyệt hồ sơ thuộc doanh nghiệp khác");
+        }
+        if (app.getBatch().getStatus() == BatchStatus.OPEN) {
+            throw new BusinessException("Đợt đăng ký đang mở, chỉ có thể duyệt hồ sơ sau khi Khoa đóng đợt");
         }
 
         if (approve) {
@@ -149,6 +159,11 @@ public class ApplicationService {
     public int approveAllPendingForCompany(Long companyUserId) {
         Company company = companyRepository.findByUserId(companyUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
+        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        if (batch.getStatus() == BatchStatus.OPEN) {
+            throw new BusinessException("Đợt đăng ký đang mở, chỉ có thể duyệt hồ sơ sau khi Khoa đóng đợt");
+        }
+
         List<Application> pendingList = applicationRepository.findByPositionCompanyIdAndStatusOrderByIdAsc(
                 company.getId(), ApplicationStatus.PENDING);
 

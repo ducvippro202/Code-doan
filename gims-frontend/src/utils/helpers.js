@@ -1,15 +1,66 @@
 // ==========================================================================
-// Tiện ích tính toán điểm, xếp loại, tiến độ & xuất CSV/Excel
+// Tiện ích ngày tháng (ISO <-> dd/MM/yyyy), điểm số, xếp loại & xuất CSV an toàn
 // ==========================================================================
 
+export function isoToVnDate(iso) {
+  if (!iso || typeof iso !== 'string') return '';
+  const match = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return iso;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function vnDateToIso(vnDate) {
+  if (!vnDate || typeof vnDate !== 'string') return '';
+  const trimmed = vnDate.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return isValidIsoDate(trimmed) ? trimmed : '';
+  }
+  const match = trimmed.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/);
+  if (!match) return '';
+  const dd = Number(match[1]);
+  const mm = Number(match[2]);
+  const yyyy = Number(match[3]);
+  const iso = `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  return isValidIsoDate(iso) ? iso : '';
+}
+
+export function isValidIsoDate(iso) {
+  const match = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const yyyy = Number(match[1]);
+  const mm = Number(match[2]);
+  const dd = Number(match[3]);
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return false;
+  const d = new Date(yyyy, mm - 1, dd);
+  return d.getFullYear() === yyyy && d.getMonth() === mm - 1 && d.getDate() === dd;
+}
+
+export function formatDateVN(isoDate) {
+  if (!isoDate) return '—';
+  return isoToVnDate(isoDate) || '—';
+}
+
+export function formatDateTimeVN(isoDateTime) {
+  if (!isoDateTime) return '—';
+  const str = String(isoDateTime);
+  const datePart = isoToVnDate(str);
+  const timeMatch = str.match(/T(\d{2}:\d{2})/);
+  return timeMatch ? `${datePart} ${timeMatch[1]}` : datePart;
+}
+
 export function calculateFinalScore(companyScore, lecturerScore) {
-  if (companyScore === null || companyScore === undefined || lecturerScore === null || lecturerScore === undefined) {
+  if (
+    companyScore === null ||
+    companyScore === undefined ||
+    lecturerScore === null ||
+    lecturerScore === undefined
+  ) {
     return null;
   }
   const dn = Number(companyScore);
   const gv = Number(lecturerScore);
   if (Number.isNaN(dn) || Number.isNaN(gv)) return null;
-  return Number((0.4 * dn + 0.6 * gv).toFixed(1));
+  return Number((0.4 * dn + 0.6 * gv).toFixed(2));
 }
 
 export function getScoreRank(score) {
@@ -24,50 +75,47 @@ export function getScoreRank(score) {
   return 'Không đạt';
 }
 
-export function calculateCriteriaAverage(criteria) {
-  if (!criteria) return 0;
-  const values = Object.values(criteria)
-    .map(Number)
-    .filter((v) => !Number.isNaN(v) && v > 0);
-  if (values.length === 0) return 0;
-  const avg = values.reduce((sum, v) => sum + v, 0) / values.length;
-  return Number(avg.toFixed(1));
+function sanitizeCsvCell(value) {
+  const str = String(value ?? '');
+  // Chống CSV/Excel Formula Injection
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
-export function formatTodayVN() {
-  const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yyyy = now.getFullYear();
-  return `${dd}/${mm}/${yyyy}`;
-}
-
-export function exportGradesToCsv(students) {
-  const headers = ['STT', 'Họ và tên', 'MSSV', 'Chuyên ngành', 'Doanh nghiệp', 'Điểm DN (40%)', 'Điểm GV (60%)', 'Tổng kết', 'Xếp loại'];
-  const rows = students.map((sv, index) => {
-    const finalScore = calculateFinalScore(sv.companyScore, sv.lecturerScore);
+export function exportGradesToCsv(evaluations) {
+  const headers = [
+    'STT',
+    'Họ và tên',
+    'MSSV',
+    'Chuyên ngành',
+    'Doanh nghiệp',
+    'Điểm DN (40%)',
+    'Điểm GV (60%)',
+    'Tổng kết',
+    'Xếp loại',
+  ];
+  const rows = evaluations.map((ev, index) => {
+    const finalScore =
+      ev.finalScore !== null && ev.finalScore !== undefined
+        ? ev.finalScore
+        : calculateFinalScore(ev.companyScore, ev.lecturerScore);
     return [
       index + 1,
-      sv.name,
-      sv.mssv,
-      sv.major,
-      sv.companyShort || sv.company || 'Chưa có',
-      sv.companyScore !== null && sv.companyScore !== undefined ? sv.companyScore : '',
-      sv.lecturerScore !== null && sv.lecturerScore !== undefined ? sv.lecturerScore : '',
+      ev.studentName || ev.name || '',
+      ev.studentCode || '',
+      ev.majorName || '',
+      ev.companyShortName || ev.companyName || 'Chưa có',
+      ev.companyScore !== null && ev.companyScore !== undefined ? ev.companyScore : '',
+      ev.lecturerScore !== null && ev.lecturerScore !== undefined ? ev.lecturerScore : '',
       finalScore !== null ? finalScore : '',
-      finalScore !== null ? getScoreRank(finalScore) : 'Chưa hoàn tất',
+      ev.rankLabel || (finalScore !== null ? getScoreRank(finalScore) : 'Chưa hoàn tất'),
     ];
   });
 
   const csvBody = [headers, ...rows]
-    .map((cols) =>
-      cols
-        .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
-        .join(',')
-    )
+    .map((cols) => cols.map(sanitizeCsvCell).join(','))
     .join('\r\n');
 
-  // BOM UTF-8 để Excel mở đúng tiếng Việt có dấu
   const blob = new Blob(['\uFEFF' + csvBody], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

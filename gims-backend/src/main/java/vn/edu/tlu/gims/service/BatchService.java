@@ -36,15 +36,14 @@ public class BatchService {
 
     public InternshipBatch findActiveOrLatestBatch() {
         return batchRepository.findFirstByStatusOrderByIdDesc(BatchStatus.OPEN)
-                .or(() -> batchRepository.findFirstByOrderByIdAsc())
+                .or(() -> batchRepository.findFirstByStatusOrderByIdDesc(BatchStatus.CLOSED))
+                .or(() -> batchRepository.findFirstByOrderByIdDesc())
                 .orElseThrow(() -> new ResourceNotFoundException("Hệ thống chưa có đợt thực tập nào"));
     }
 
     @Transactional
     public BatchDto createBatch(BatchRequest req) {
-        if (req.getRegEnd().isBefore(req.getRegStart())) {
-            throw new BusinessException("Hạn đăng ký phải sau hoặc bằng ngày mở đăng ký");
-        }
+        validateBatchDates(req);
         InternshipBatch batch = new InternshipBatch();
         applyFields(batch, req);
         return BatchDto.fromEntity(batchRepository.save(batch));
@@ -54,9 +53,7 @@ public class BatchService {
     public BatchDto updateBatch(Long id, BatchRequest req) {
         InternshipBatch batch = batchRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đợt đăng ký ID=" + id));
-        if (req.getRegEnd().isBefore(req.getRegStart())) {
-            throw new BusinessException("Hạn đăng ký phải sau hoặc bằng ngày mở đăng ký");
-        }
+        validateBatchDates(req);
         applyFields(batch, req);
         return BatchDto.fromEntity(batchRepository.save(batch));
     }
@@ -72,6 +69,15 @@ public class BatchService {
         return BatchDto.fromEntity(batchRepository.save(batch));
     }
 
+    private void validateBatchDates(BatchRequest req) {
+        if (req.getRegEnd().isBefore(req.getRegStart())) {
+            throw new BusinessException("Hạn đăng ký phải sau hoặc bằng ngày mở đăng ký");
+        }
+        if (req.getInternEnd().isBefore(req.getInternStart())) {
+            throw new BusinessException("Ngày kết thúc thực tập phải sau hoặc bằng ngày bắt đầu thực tập");
+        }
+    }
+
     private void applyFields(InternshipBatch batch, BatchRequest req) {
         batch.setName(req.getName().trim());
         batch.setShortName(req.getShortName().trim());
@@ -80,7 +86,11 @@ public class BatchService {
         batch.setInternStart(req.getInternStart());
         batch.setInternEnd(req.getInternEnd());
         if (req.getStatus() != null && !req.getStatus().isBlank()) {
-            batch.setStatus(BatchStatus.valueOf(req.getStatus().trim().toUpperCase()));
+            try {
+                batch.setStatus(BatchStatus.valueOf(req.getStatus().trim().toUpperCase()));
+            } catch (IllegalArgumentException ex) {
+                throw new BusinessException("Trạng thái đợt đăng ký không hợp lệ: " + req.getStatus());
+            }
         }
         batch.setNote(req.getNote());
     }

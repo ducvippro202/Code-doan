@@ -1,18 +1,26 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { batchApi, majorApi, positionApi } from '../../api/gimsApi';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import EmptyState from '../../components/EmptyState';
+import { BriefcaseIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
-import { useAppState } from '../../context/AppStateContext';
+import { FIELD_OPTIONS } from '../../constants/evaluation';
+import { useToast } from '../../context/ToastContext';
+import { formatDateVN } from '../../utils/helpers';
+
+const POSITION_FIELDS = FIELD_OPTIONS.filter((f) => f !== 'Tất cả lĩnh vực');
 
 const EMPTY_FORM = {
   title: '',
-  major: 'Công trình Thủy lợi',
-  field: 'Thiết kế thủy lợi',
+  majorId: '',
+  fieldName: POSITION_FIELDS[0] || 'Thiết kế thủy lợi',
   quota: 3,
   location: 'Hà Nội',
   duration: '3 tháng',
-  mentor: '',
+  mentorName: '',
   skillsText: '',
   description: '',
   responsibilitiesText: '',
@@ -20,53 +28,97 @@ const EMPTY_FORM = {
 };
 
 export default function ViTriTuyenDungPage() {
-  const { positions, batches, saveCompanyPosition, updatePositionStatus } = useAppState();
+  const { showToast } = useToast();
   const navigate = useNavigate();
+
+  const [positions, setPositions] = useState([]);
+  const [majors, setMajors] = useState([]);
+  const [activeBatch, setActiveBatch] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [recallTarget, setRecallTarget] = useState(null);
 
-  const activeBatch = batches[0];
-  const companyPositions = positions.filter(
-    (p) => p.company === 'Viện Khoa học Thủy lợi Việt Nam'
-  );
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const [posList, majorList, batchData] = await Promise.all([
+        positionApi.getMyCompany(),
+        majorApi.getAll(),
+        batchApi.getActive().catch(() => null),
+      ]);
+      setPositions(Array.isArray(posList) ? posList : []);
+      setMajors(Array.isArray(majorList) ? majorList : []);
+      setActiveBatch(batchData);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const openCreateModal = () => {
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm({
+      ...EMPTY_FORM,
+      majorId: majors[0]?.id ? String(majors[0].id) : '',
+    });
+    setFormError('');
     setModalOpen(true);
   };
 
   const openEditModal = (pos) => {
     setEditingId(pos.id);
     setForm({
-      title: pos.title,
-      major: pos.major,
-      field: pos.field,
-      quota: pos.quota,
-      location: pos.location,
-      duration: pos.duration,
-      mentor: pos.mentor,
-      skillsText: pos.skills.join(', '),
-      description: pos.description,
-      responsibilitiesText: pos.responsibilities.join('\n'),
-      requirementsText: pos.requirements.join('\n'),
+      title: pos.title || '',
+      majorId: pos.majorId ? String(pos.majorId) : majors[0]?.id ? String(majors[0].id) : '',
+      fieldName: pos.fieldName || POSITION_FIELDS[0],
+      quota: pos.quota || 1,
+      location: pos.location || 'Hà Nội',
+      duration: pos.duration || '3 tháng',
+      mentorName: pos.mentorName || '',
+      skillsText: (pos.skills || []).join(', '),
+      description: pos.description || '',
+      responsibilitiesText: (pos.responsibilities || []).join('\n'),
+      requirementsText: (pos.requirements || []).join('\n'),
     });
+    setFormError('');
     setModalOpen(true);
   };
 
-  const handleSave = (targetStatus) => {
-    if (!form.title.trim()) return;
+  const handleSave = async (submitForApproval) => {
+    if (!form.title.trim()) {
+      setFormError('Vui lòng nhập tên vị trí tuyển dụng.');
+      return;
+    }
+    if (!form.majorId) {
+      setFormError('Vui lòng chọn chuyên ngành đào tạo.');
+      return;
+    }
+    const quotaNum = Number(form.quota);
+    if (Number.isNaN(quotaNum) || quotaNum < 1) {
+      setFormError('Chỉ tiêu phải lớn hơn hoặc bằng 1.');
+      return;
+    }
+
     const payload = {
       title: form.title.trim(),
-      major: form.major,
-      field: form.field,
-      quota: Number(form.quota) || 1,
+      majorId: Number(form.majorId),
+      fieldName: form.fieldName,
+      quota: quotaNum,
       location: form.location.trim() || 'Hà Nội',
       duration: form.duration,
-      mentor: form.mentor.trim() || 'ThS. Nguyễn Hoàng Long',
+      mentorName: form.mentorName.trim(),
       skills: form.skillsText
         .split(',')
         .map((s) => s.trim())
@@ -80,12 +132,71 @@ export default function ViTriTuyenDungPage() {
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean),
-      status: targetStatus,
+      submitForApproval,
     };
 
-    saveCompanyPosition(payload, editingId);
-    setModalOpen(false);
+    setSaving(true);
+    try {
+      if (editingId) {
+        await positionApi.update(editingId, payload);
+        showToast('Đã cập nhật thông tin vị trí tuyển dụng', 'success');
+      } else {
+        await positionApi.create(payload);
+        showToast(
+          submitForApproval
+            ? 'Đã gửi vị trí tuyển dụng tới Khoa để duyệt'
+            : 'Đã lưu bản nháp vị trí tuyển dụng',
+          'success'
+        );
+      }
+      setModalOpen(false);
+      await loadData();
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Không thể lưu vị trí tuyển dụng'));
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const handleSubmitForApproval = async (pos) => {
+    try {
+      await positionApi.submit(pos.id);
+      showToast(`Đã gửi vị trí "${pos.title}" cho Khoa duyệt`, 'info');
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể gửi duyệt vị trí'), 'error');
+    }
+  };
+
+  const handleRecall = async () => {
+    if (!recallTarget) return;
+    try {
+      await positionApi.recall(recallTarget.id);
+      showToast(`Đã thu hồi vị trí "${recallTarget.title}"`, 'warning');
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể thu hồi vị trí'), 'error');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tải danh sách vị trí tuyển dụng...
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -103,108 +214,116 @@ export default function ViTriTuyenDungPage() {
         </div>
       </div>
 
-      <div className="positions-stack">
-        {companyPositions.map((pos) => (
-          <article key={pos.id} className="position-card">
-            <div className="position-card-top">
-              <div>
-                <div className="position-title-row">
-                  <h2 className="position-title">{pos.title}</h2>
-                  <StatusBadge status={pos.status} />
+      {positions.length === 0 ? (
+        <EmptyState
+          icon={<BriefcaseIcon size={22} />}
+          title="Doanh nghiệp chưa đăng vị trí thực tập nào"
+          description="Nhấn nút Đăng vị trí mới để tạo tin tuyển thực tập sinh gửi Khoa phê duyệt."
+          action={
+            <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+              + Đăng vị trí mới
+            </button>
+          }
+        />
+      ) : (
+        <div className="positions-stack">
+          {positions.map((pos) => (
+            <article key={pos.id} className="position-card">
+              <div className="position-card-top">
+                <div>
+                  <div className="position-title-row">
+                    <h2 className="position-title">{pos.title}</h2>
+                    <StatusBadge domain="position" status={pos.status} />
+                  </div>
+                  <p className="position-meta">
+                    {pos.majorName} · {pos.fieldName} · {pos.location} · {pos.duration}
+                  </p>
                 </div>
-                <p className="position-meta">
-                  {pos.major} · {pos.location} · {pos.duration}
-                </p>
+
+                <div className="position-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => openEditModal(pos)}
+                  >
+                    Chỉnh sửa
+                  </button>
+                  {(pos.status === 'DRAFT' || pos.status === 'REJECTED') && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => handleSubmitForApproval(pos)}
+                    >
+                      Gửi Khoa duyệt
+                    </button>
+                  )}
+                  {pos.status === 'APPROVED' && (
+                    <button
+                      type="button"
+                      className="btn btn-danger-outline btn-sm"
+                      onClick={() => setRecallTarget(pos)}
+                    >
+                      Thu hồi
+                    </button>
+                  )}
+                  {pos.status === 'CLOSED' && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => handleSubmitForApproval(pos)}
+                    >
+                      Mở lại / Gửi duyệt
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="position-actions">
+              {pos.status === 'REJECTED' && pos.rejectionReason && (
+                <div className="eval-form-alert mt-4" style={{ marginBottom: 0 }}>
+                  <strong>Lý do Khoa từ chối:</strong> {pos.rejectionReason}
+                </div>
+              )}
+
+              <div className="detail-section">
+                <div className="detail-section-title">Yêu cầu đối với sinh viên</div>
+                <ul className="detail-list">
+                  {(pos.requirements || []).map((req, idx) => (
+                    <li key={idx}>{req}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="skill-tags mt-4">
+                {(pos.skills || []).map((skill) => (
+                  <span key={skill} className="skill-tag">
+                    {skill}
+                  </span>
+                ))}
+              </div>
+
+              <div className="position-stats-row">
+                <div className="position-stat-box">
+                  <div className="position-stat-num">{pos.quota}</div>
+                  <div className="position-stat-label">Chỉ tiêu</div>
+                </div>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => openEditModal(pos)}
+                  className="position-stat-box"
+                  style={{ cursor: 'pointer', font: 'inherit' }}
+                  onClick={() => navigate('/doanhnghiep/duyet-dang-ky')}
                 >
-                  Chỉnh sửa
+                  <div className="position-stat-num">{pos.registeredCount}</div>
+                  <div className="position-stat-label">Sinh viên đăng ký</div>
                 </button>
-                {pos.status === 'draft' && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() =>
-                      updatePositionStatus(
-                        pos.id,
-                        'pending',
-                        `Đã gửi vị trí "${pos.title}" cho Khoa duyệt`
-                      )
-                    }
-                  >
-                    Gửi Khoa duyệt
-                  </button>
-                )}
-                {pos.status === 'approved' && (
-                  <button
-                    type="button"
-                    className="btn btn-danger-outline btn-sm"
-                    onClick={() => setRecallTarget(pos)}
-                  >
-                    Thu hồi
-                  </button>
-                )}
-                {pos.status === 'closed' && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() =>
-                      updatePositionStatus(
-                        pos.id,
-                        'pending',
-                        `Đã gửi lại vị trí "${pos.title}" để Khoa duyệt`
-                      )
-                    }
-                  >
-                    Mở lại / Gửi duyệt
-                  </button>
-                )}
+                <div className="position-stat-box">
+                  <div className="position-stat-num">{pos.approvedCount}</div>
+                  <div className="position-stat-label">Đã duyệt</div>
+                </div>
               </div>
-            </div>
-
-            <div className="detail-section">
-              <div className="detail-section-title">Yêu cầu đối với sinh viên</div>
-              <ul className="detail-list">
-                {pos.requirements.map((req, idx) => (
-                  <li key={idx}>{req}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="skill-tags mt-4">
-              {pos.skills.map((skill) => (
-                <span key={skill} className="skill-tag">
-                  {skill}
-                </span>
-              ))}
-            </div>
-
-            <div className="position-stats-row">
-              <div className="position-stat-box">
-                <div className="position-stat-num">{pos.quota}</div>
-                <div className="position-stat-label">Chỉ tiêu</div>
-              </div>
-              <div
-                className="position-stat-box"
-                style={{ cursor: 'pointer' }}
-                onClick={() => navigate('/doanhnghiep/duyet-dang-ky')}
-              >
-                <div className="position-stat-num">{pos.registeredCount}</div>
-                <div className="position-stat-label">Sinh viên đăng ký</div>
-              </div>
-              <div className="position-stat-box">
-                <div className="position-stat-num">{pos.approvedCount}</div>
-                <div className="position-stat-label">Đã duyệt</div>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
+            </article>
+          ))}
+        </div>
+      )}
 
       {/* Modal Đăng / Chỉnh sửa vị trí thực tập */}
       <Modal
@@ -224,20 +343,28 @@ export default function ViTriTuyenDungPage() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => handleSave('draft')}
+              disabled={saving}
+              onClick={() => handleSave(false)}
             >
               Lưu nháp
             </button>
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => handleSave('pending')}
+              disabled={saving}
+              onClick={() => handleSave(true)}
             >
-              Gửi Khoa duyệt
+              {saving ? 'Đang lưu...' : 'Gửi Khoa duyệt'}
             </button>
           </>
         }
       >
+        {formError && (
+          <div className="eval-form-alert" role="alert">
+            {formError}
+          </div>
+        )}
+
         <div className="form-grid">
           <div className="form-group full-width">
             <label className="form-label" htmlFor="pos-title">
@@ -248,25 +375,46 @@ export default function ViTriTuyenDungPage() {
               className="form-input"
               placeholder="Ví dụ: Kỹ sư Thiết kế Thủy lợi"
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, title: e.target.value });
+                if (formError) setFormError('');
+              }}
             />
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="pos-major">
-              Lĩnh vực chuyên môn
+              Chuyên ngành đào tạo <span className="form-required">*</span>
             </label>
             <select
               id="pos-major"
               className="form-select"
-              value={form.major}
-              onChange={(e) => setForm({ ...form, major: e.target.value })}
+              value={form.majorId}
+              onChange={(e) => setForm({ ...form, majorId: e.target.value })}
             >
-              <option value="Công trình Thủy lợi">Công trình Thủy lợi</option>
-              <option value="Xây dựng DD & CN">Xây dựng DD & CN</option>
-              <option value="Địa kỹ thuật">Địa kỹ thuật</option>
-              <option value="Quy hoạch">Quy hoạch</option>
-              <option value="Môi trường">Môi trường</option>
+              {majors.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor="pos-field">
+              Nhóm lĩnh vực
+            </label>
+            <select
+              id="pos-field"
+              className="form-select"
+              value={form.fieldName}
+              onChange={(e) => setForm({ ...form, fieldName: e.target.value })}
+            >
+              {POSITION_FIELDS.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -321,17 +469,17 @@ export default function ViTriTuyenDungPage() {
               id="pos-mentor"
               className="form-input"
               placeholder="Ví dụ: ThS. Nguyễn Hoàng Long"
-              value={form.mentor}
-              onChange={(e) => setForm({ ...form, mentor: e.target.value })}
+              value={form.mentorName}
+              onChange={(e) => setForm({ ...form, mentorName: e.target.value })}
             />
           </div>
 
-          <div className="form-group">
+          <div className="form-group full-width">
             <label className="form-label">Hạn đăng ký</label>
             <input
               className="form-input"
               disabled
-              value={`${activeBatch?.regEnd || '15/01/2026'} (do Khoa quy định theo đợt)`}
+              value={`${formatDateVN(activeBatch?.regEnd)} (do Khoa quy định theo đợt)`}
             />
           </div>
 
@@ -389,15 +537,7 @@ export default function ViTriTuyenDungPage() {
       <ConfirmDialog
         isOpen={Boolean(recallTarget)}
         onClose={() => setRecallTarget(null)}
-        onConfirm={() => {
-          if (recallTarget) {
-            updatePositionStatus(
-              recallTarget.id,
-              'closed',
-              `Đã thu hồi vị trí "${recallTarget.title}"`
-            );
-          }
-        }}
+        onConfirm={handleRecall}
         title="Thu hồi vị trí tuyển dụng?"
         description={`Vị trí "${recallTarget?.title}" sẽ ngừng hiển thị trên trang tìm kiếm của sinh viên. Bạn có chắc muốn thu hồi?`}
         confirmLabel="Thu hồi"

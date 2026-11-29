@@ -1,23 +1,97 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { getApiErrorMessage } from '../../api/axiosClient';
+import { evaluationApi } from '../../api/gimsApi';
 import StatusBadge from '../../components/StatusBadge';
-import { useAppState } from '../../context/AppStateContext';
+import { useToast } from '../../context/ToastContext';
 import { calculateFinalScore, exportGradesToCsv } from '../../utils/helpers';
 
 export default function ChamDiemPage() {
-  const { students, saveLecturerGrade, showToast } = useAppState();
+  const { showToast } = useToast();
 
-  const [inputs, setInputs] = useState(() => {
-    const map = {};
-    students.forEach((sv) => {
-      map[sv.id] = sv.lecturerScore !== null ? String(sv.lecturerScore) : '';
-    });
-    return map;
-  });
+  const [evaluations, setEvaluations] = useState([]);
+  const [inputs, setInputs] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [savingId, setSavingId] = useState(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const list = await evaluationApi.getFaculty();
+      const safeList = Array.isArray(list) ? list : [];
+      setEvaluations(safeList);
+      const nextInputs = {};
+      safeList.forEach((ev) => {
+        nextInputs[ev.studentId] =
+          ev.lecturerScore !== null && ev.lecturerScore !== undefined
+            ? String(ev.lecturerScore)
+            : '';
+      });
+      setInputs(nextInputs);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleSave = async (ev) => {
+    const raw = String(inputs[ev.studentId] ?? '').trim();
+    const num = Number(raw);
+    if (raw === '' || Number.isNaN(num) || num < 0 || num > 10) {
+      showToast('Điểm giảng viên phải nằm trong khoảng từ 0 đến 10', 'error');
+      return;
+    }
+
+    const rounded = Number(num.toFixed(2));
+    setSavingId(ev.studentId);
+    try {
+      const saved = await evaluationApi.saveFaculty(ev.studentId, {
+        lecturerScore: rounded,
+      });
+      showToast(`Đã lưu điểm giảng viên (${saved.lecturerScore}) cho ${ev.studentName}`, 'success');
+      setEvaluations((prev) =>
+        prev.map((item) => (item.studentId === ev.studentId ? saved : item))
+      );
+      setInputs((prev) => ({
+        ...prev,
+        [ev.studentId]: String(saved.lecturerScore),
+      }));
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể lưu điểm giảng viên'), 'error');
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   const handleExport = () => {
-    exportGradesToCsv(students);
+    exportGradesToCsv(evaluations);
     showToast('Đã xuất danh sách điểm ra tệp CSV (mở trực tiếp bằng Excel)', 'success');
   };
+
+  if (loading) {
+    return (
+      <div className="page-state-card" role="status">
+        Đang tải bảng chấm điểm sinh viên...
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="eval-form-alert" role="alert">
+        {errorMsg}{' '}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -48,26 +122,30 @@ export default function ChamDiemPage() {
             </tr>
           </thead>
           <tbody>
-            {students.map((sv) => {
-              const inputVal = inputs[sv.id] ?? '';
-              const finalScore = calculateFinalScore(sv.companyScore, sv.lecturerScore);
+            {evaluations.map((ev) => {
+              const inputVal = inputs[ev.studentId] ?? '';
+              const finalScore =
+                ev.finalScore !== null && ev.finalScore !== undefined
+                  ? ev.finalScore
+                  : calculateFinalScore(ev.companyScore, ev.lecturerScore);
               const isSaved =
-                sv.lecturerScore !== null &&
+                ev.lecturerScore !== null &&
+                ev.lecturerScore !== undefined &&
                 inputVal !== '' &&
-                Number(inputVal) === sv.lecturerScore;
+                Number(Number(inputVal).toFixed(2)) === Number(Number(ev.lecturerScore).toFixed(2));
 
               return (
-                <tr key={sv.id}>
+                <tr key={ev.studentId}>
                   <td>
-                    <div className="font-semibold text-primary">{sv.name}</div>
+                    <div className="font-semibold text-primary">{ev.studentName}</div>
                     <div className="text-muted" style={{ fontSize: '12px' }}>
-                      {sv.mssv}
+                      {ev.studentCode}
                     </div>
                   </td>
-                  <td>{sv.companyShort || 'Chưa có'}</td>
+                  <td>{ev.companyShortName || 'Chưa có'}</td>
                   <td className="font-semibold text-primary">
-                    {sv.companyScore !== null ? (
-                      sv.companyScore
+                    {ev.companyScore !== null && ev.companyScore !== undefined ? (
+                      ev.companyScore
                     ) : (
                       <span className="text-muted" style={{ fontWeight: 400 }}>
                         Chưa có
@@ -82,10 +160,10 @@ export default function ChamDiemPage() {
                       max="10"
                       className="grade-input"
                       placeholder="0–10"
-                      aria-label={`Điểm giảng viên của ${sv.name}`}
+                      aria-label={`Điểm giảng viên của ${ev.studentName}`}
                       value={inputVal}
                       onChange={(e) =>
-                        setInputs((prev) => ({ ...prev, [sv.id]: e.target.value }))
+                        setInputs((prev) => ({ ...prev, [ev.studentId]: e.target.value }))
                       }
                     />
                   </td>
@@ -99,10 +177,10 @@ export default function ChamDiemPage() {
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        disabled={inputVal === ''}
-                        onClick={() => saveLecturerGrade(sv.id, inputVal)}
+                        disabled={inputVal === '' || savingId === ev.studentId}
+                        onClick={() => handleSave(ev)}
                       >
-                        Lưu
+                        {savingId === ev.studentId ? 'Đang lưu...' : 'Lưu'}
                       </button>
                     )}
                   </td>
