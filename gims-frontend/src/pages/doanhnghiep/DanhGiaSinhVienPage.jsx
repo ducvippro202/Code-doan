@@ -1,68 +1,116 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import EmptyState from '../../components/EmptyState';
+import { StarIcon } from '../../components/Icons';
+import Modal from '../../components/Modal';
+import StatusBadge from '../../components/StatusBadge';
 import { useAppState } from '../../context/AppStateContext';
 import { EVALUATION_CRITERIA } from '../../data/mockData';
-import { calculateCriteriaAverage } from '../../utils/helpers';
+import { getScoreRank } from '../../utils/helpers';
+
+function buildInitialInputs(criteria) {
+  const map = {};
+  EVALUATION_CRITERIA.forEach((item) => {
+    const raw = criteria?.[item.key];
+    map[item.key] = raw !== null && raw !== undefined && Number(raw) > 0 ? String(raw) : '';
+  });
+  return map;
+}
+
+function computeDraftAverage(inputs) {
+  const validValues = EVALUATION_CRITERIA.map((item) => inputs[item.key])
+    .filter((v) => v !== '' && v !== null && v !== undefined)
+    .map(Number)
+    .filter((n) => !Number.isNaN(n) && n >= 0 && n <= 10);
+
+  if (validValues.length === 0) return null;
+  const avg = validValues.reduce((sum, n) => sum + n, 0) / validValues.length;
+  return Number(avg.toFixed(1));
+}
 
 export default function DanhGiaSinhVienPage() {
-  const { students, saveCompanyEvaluation } = useAppState();
+  const { students, positions, saveCompanyEvaluation } = useAppState();
 
-  const companyInterns = students.filter(
-    (s) => s.company === 'Viện Khoa học Thủy lợi Việt Nam' && s.approvalStatus !== 'rejected'
+  const [editingStudentId, setEditingStudentId] = useState(null);
+  const [criteriaInputs, setCriteriaInputs] = useState({});
+  const [commentInput, setCommentInput] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
+
+  const companyInterns = useMemo(
+    () =>
+      students.filter(
+        (s) => s.company === 'Viện Khoa học Thủy lợi Việt Nam' && s.approvalStatus !== 'rejected'
+      ),
+    [students]
   );
 
-  // State nháp cục bộ cho từng SV trước khi bấm Lưu điểm
-  const [drafts, setDrafts] = useState(() => {
-    const initial = {};
-    companyInterns.forEach((sv) => {
-      initial[sv.id] = {
-        criteria: sv.companyCriteria || {
-          attitude: 0,
-          technical: 0,
-          communication: 0,
-          creativity: 0,
-          deadline: 0,
-        },
-        comment: sv.companyComment || '',
-      };
-    });
-    return initial;
-  });
+  const gradedCount = useMemo(
+    () => companyInterns.filter((s) => s.companyScore !== null && s.companyScore !== undefined).length,
+    [companyInterns]
+  );
 
-  const getDraft = (sv) =>
-    drafts[sv.id] || {
-      criteria: sv.companyCriteria || {
-        attitude: 0,
-        technical: 0,
-        communication: 0,
-        creativity: 0,
-        deadline: 0,
-      },
-      comment: sv.companyComment || '',
-    };
+  const editingStudent = useMemo(
+    () => companyInterns.find((s) => s.id === editingStudentId) || null,
+    [companyInterns, editingStudentId]
+  );
 
-  const handleScoreClick = (sv, criterionKey, val) => {
-    const current = getDraft(sv);
-    setDrafts((prev) => ({
-      ...prev,
-      [sv.id]: {
-        ...current,
-        criteria: {
-          ...current.criteria,
-          [criterionKey]: val,
-        },
-      },
-    }));
+  const liveAvg = useMemo(() => computeDraftAverage(criteriaInputs), [criteriaInputs]);
+
+  const openEvalModal = (sv) => {
+    setEditingStudentId(sv.id);
+    setCriteriaInputs(buildInitialInputs(sv.companyCriteria));
+    setCommentInput(sv.companyComment || '');
+    setFieldErrors({});
+    setFormError('');
   };
 
-  const handleCommentChange = (sv, value) => {
-    const current = getDraft(sv);
-    setDrafts((prev) => ({
-      ...prev,
-      [sv.id]: {
-        ...current,
-        comment: value,
-      },
-    }));
+  const closeEvalModal = () => {
+    setEditingStudentId(null);
+    setFieldErrors({});
+    setFormError('');
+  };
+
+  const handleScoreChange = (key, value) => {
+    setCriteriaInputs((prev) => ({ ...prev, [key]: value }));
+    if (fieldErrors[key]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+    if (formError) setFormError('');
+  };
+
+  const handleSubmitEvaluation = (event) => {
+    event.preventDefault();
+    if (!editingStudent) return;
+
+    const errors = {};
+    const parsedCriteria = {};
+
+    EVALUATION_CRITERIA.forEach((item) => {
+      const raw = String(criteriaInputs[item.key] ?? '').trim();
+      if (raw === '') {
+        errors[item.key] = 'Chưa nhập điểm';
+        return;
+      }
+      const num = Number(raw);
+      if (Number.isNaN(num) || num < 0 || num > 10) {
+        errors[item.key] = 'Điểm phải từ 0 đến 10';
+        return;
+      }
+      parsedCriteria[item.key] = Number(num.toFixed(1));
+    });
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setFormError('Vui lòng nhập đầy đủ 5 tiêu chí đánh giá hợp lệ trong thang điểm từ 0 đến 10.');
+      return;
+    }
+
+    saveCompanyEvaluation(editingStudent.id, parsedCriteria, commentInput.trim());
+    closeEvalModal();
   };
 
   return (
@@ -71,101 +119,211 @@ export default function DanhGiaSinhVienPage() {
         <div>
           <h1 className="page-title">Đánh giá sinh viên</h1>
           <p className="page-subtitle">
-            Nhập điểm đánh giá quá trình thực tập (thang 10 — trọng số 40% tổng điểm)
+            Nhập điểm đánh giá quá trình thực tập theo 5 tiêu chí (thang 10 — trọng số 40% tổng
+            điểm) · Đã chấm {gradedCount}/{companyInterns.length} sinh viên
           </p>
         </div>
       </div>
 
-      <div className="positions-stack">
-        {companyInterns.map((sv) => {
-          const draft = getDraft(sv);
-          const avg = calculateCriteriaAverage(draft.criteria);
+      {companyInterns.length === 0 ? (
+        <EmptyState
+          icon={<StarIcon size={22} />}
+          title="Chưa có sinh viên thực tập để đánh giá"
+          description="Danh sách sinh viên đang thực tập tại doanh nghiệp sẽ hiển thị tại đây để bạn chấm điểm."
+        />
+      ) : (
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Sinh viên</th>
+                <th scope="col">Vị trí / Chuyên ngành</th>
+                <th scope="col" className="text-center">
+                  Điểm DN (40%)
+                </th>
+                <th scope="col" className="text-center">
+                  Xếp loại
+                </th>
+                <th scope="col" className="text-center">
+                  Trạng thái
+                </th>
+                <th scope="col">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {companyInterns.map((sv) => {
+                const pos = positions.find((p) => p.id === sv.positionId);
+                const hasScore = sv.companyScore !== null && sv.companyScore !== undefined;
 
-          return (
-            <section key={sv.id} className="card">
-              <div className="card-header">
-                <div className="student-row-main">
-                  <div className="avatar-circle">{sv.avatar}</div>
-                  <div>
-                    <h2 className="card-title">{sv.name}</h2>
-                    <div className="text-muted" style={{ fontSize: '12px' }}>
-                      {sv.mssv} — {sv.major}
-                    </div>
-                  </div>
-                </div>
+                return (
+                  <tr key={sv.id}>
+                    <td>
+                      <div className="font-semibold text-primary">{sv.name}</div>
+                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                        {sv.mssv}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="font-semibold text-primary">
+                        {pos?.title || sv.positionShort}
+                      </div>
+                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                        {sv.major}
+                      </div>
+                    </td>
+                    <td className="text-center font-semibold text-primary">
+                      {hasScore ? (
+                        sv.companyScore
+                      ) : (
+                        <span className="text-muted" style={{ fontWeight: 400 }}>
+                          Chưa có
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-center">
+                      {hasScore ? (
+                        <span className="text-secondary font-semibold">
+                          {getScoreRank(sv.companyScore)}
+                        </span>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="text-center">
+                      {hasScore ? (
+                        <StatusBadge label="Đã lưu" tone="success" />
+                      ) : (
+                        <StatusBadge label="Chưa chấm" tone="warning" />
+                      )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${hasScore ? 'btn-secondary' : 'btn-primary'}`}
+                        onClick={() => openEvalModal(sv)}
+                      >
+                        {hasScore ? 'Chỉnh sửa' : 'Chấm điểm'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-                <div className="position-actions">
-                  <div style={{ textAlign: 'right', marginRight: '8px' }}>
-                    <div className="text-muted" style={{ fontSize: '11px' }}>
-                      Điểm trung bình
-                    </div>
-                    <div className="font-semibold text-primary" style={{ fontSize: '20px' }}>
-                      {avg.toFixed(1)}
-                    </div>
+      {/* Modal nhập điểm 5 tiêu chí & nhận xét */}
+      <Modal
+        isOpen={Boolean(editingStudent)}
+        onClose={closeEvalModal}
+        title={`Đánh giá sinh viên: ${editingStudent?.name || ''}`}
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={closeEvalModal}>
+              Hủy
+            </button>
+            <button type="submit" form="company-eval-form" className="btn btn-primary">
+              Lưu điểm
+            </button>
+          </>
+        }
+      >
+        {editingStudent && (
+          <form id="company-eval-form" onSubmit={handleSubmitEvaluation} noValidate>
+            <div className="eval-student-banner">
+              <div className="student-row-main">
+                <div className="avatar-circle">{editingStudent.avatar}</div>
+                <div>
+                  <div className="font-semibold text-primary">{editingStudent.name}</div>
+                  <div className="text-muted" style={{ fontSize: '12px' }}>
+                    {editingStudent.mssv} · {editingStudent.major}
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() =>
-                      saveCompanyEvaluation(sv.id, draft.criteria, draft.comment)
-                    }
-                  >
-                    Lưu điểm
-                  </button>
                 </div>
               </div>
+              <div className="eval-avg-box">
+                <span className="eval-avg-label">Điểm TB (40%)</span>
+                <span className="eval-avg-value">
+                  {liveAvg !== null ? liveAvg.toFixed(1) : '—'}
+                </span>
+                {liveAvg !== null && (
+                  <span className="eval-avg-rank">{getScoreRank(liveAvg)}</span>
+                )}
+              </div>
+            </div>
 
-              <div className="card-body">
-                <div className="criteria-list">
+            {formError && (
+              <div className="eval-form-alert" role="alert">
+                {formError}
+              </div>
+            )}
+
+            <div className="table-container eval-criteria-table">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Tiêu chí đánh giá</th>
+                    <th scope="col" className="text-center" style={{ width: '132px' }}>
+                      Điểm (0–10)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
                   {EVALUATION_CRITERIA.map((criterion) => {
-                    const currentVal = Number(draft.criteria[criterion.key]) || 0;
+                    const err = fieldErrors[criterion.key];
                     return (
-                      <div key={criterion.key} className="criteria-row">
-                        <span className="text-secondary font-semibold" style={{ minWidth: '210px' }}>
-                          {criterion.label}
-                        </span>
-                        <div className="score-scale-group" role="group" aria-label={criterion.label}>
-                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                            <button
-                              key={num}
-                              type="button"
-                              className={`score-scale-btn ${
-                                Math.round(currentVal) === num ? 'active' : ''
-                              }`}
-                              onClick={() => handleScoreClick(sv, criterion.key, num)}
-                            >
-                              {num}
-                            </button>
-                          ))}
-                          <span
+                      <tr key={criterion.key}>
+                        <td>
+                          <label
+                            htmlFor={`eval-${criterion.key}`}
                             className="font-semibold text-primary"
-                            style={{ minWidth: '34px', textAlign: 'right' }}
+                            style={{ cursor: 'pointer' }}
                           >
-                            {currentVal > 0 ? currentVal : '—'}
-                          </span>
-                        </div>
-                      </div>
+                            {criterion.label}
+                          </label>
+                          {err && (
+                            <div className="form-error" role="alert">
+                              {err}
+                            </div>
+                          )}
+                        </td>
+                        <td className="text-center">
+                          <input
+                            id={`eval-${criterion.key}`}
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            max="10"
+                            className={`grade-input ${err ? 'is-invalid' : ''}`}
+                            placeholder="0–10"
+                            aria-label={`${criterion.label} của ${editingStudent.name}`}
+                            aria-invalid={Boolean(err)}
+                            value={criteriaInputs[criterion.key] ?? ''}
+                            onChange={(e) => handleScoreChange(criterion.key, e.target.value)}
+                          />
+                        </td>
+                      </tr>
                     );
                   })}
-                </div>
+                </tbody>
+              </table>
+            </div>
 
-                <div className="form-group mt-4">
-                  <label className="form-label" htmlFor={`comment-${sv.id}`}>
-                    Nhận xét tổng quát
-                  </label>
-                  <textarea
-                    id={`comment-${sv.id}`}
-                    className="form-textarea"
-                    placeholder="Nhận xét về quá trình thực tập của sinh viên..."
-                    value={draft.comment}
-                    onChange={(e) => handleCommentChange(sv, e.target.value)}
-                  />
-                </div>
-              </div>
-            </section>
-          );
-        })}
-      </div>
+            <div className="form-group mt-4">
+              <label className="form-label" htmlFor="eval-company-comment">
+                Nhận xét tổng quát
+              </label>
+              <textarea
+                id="eval-company-comment"
+                className="form-textarea"
+                placeholder="Nhận xét về thái độ, năng lực chuyên môn và kết quả thực tập của sinh viên..."
+                value={commentInput}
+                onChange={(e) => setCommentInput(e.target.value)}
+              />
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
