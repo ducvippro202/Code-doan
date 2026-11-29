@@ -15,6 +15,7 @@ export default function DuyetDangKyPage() {
   const [filterStatus, setFilterStatus] = useState('all');
 
   const activeBatch = batches[0];
+  const isRegistrationOpen = activeBatch?.status === 'open';
   const companyPositions = positions.filter(
     (p) => p.company === 'Viện Khoa học Thủy lợi Việt Nam' && p.status === 'approved'
   );
@@ -56,7 +57,12 @@ export default function DuyetDangKyPage() {
           <button
             type="button"
             className="btn btn-primary"
-            disabled={pendingCount === 0}
+            disabled={isRegistrationOpen || pendingCount === 0}
+            title={
+              isRegistrationOpen
+                ? 'Chỉ có thể duyệt sau khi Khoa đóng đợt đăng ký'
+                : undefined
+            }
             onClick={approveAllPendingForCompany}
           >
             Duyệt các đăng ký còn chờ theo chỉ tiêu ({pendingCount})
@@ -64,13 +70,16 @@ export default function DuyetDangKyPage() {
         </div>
       </div>
 
-      <div className="info-banner">
+      <div className={`info-banner ${isRegistrationOpen ? 'is-warning' : 'is-success'}`}>
         <div className="info-banner-title">
-          Đợt đăng ký đã đóng, có thể duyệt danh sách
+          {isRegistrationOpen
+            ? `Đợt đăng ký đang mở (hạn ${activeBatch?.regEnd || '15/01/2026'}) — chưa thể duyệt danh sách`
+            : 'Đợt đăng ký đã đóng, có thể duyệt danh sách'}
         </div>
         <p className="info-banner-text">
-          Mỗi sinh viên chỉ đăng ký một vị trí. Doanh nghiệp xem hồ sơ và duyệt, không cần phỏng
-          vấn.
+          {isRegistrationOpen
+            ? 'Sinh viên vẫn còn có thể đăng ký, đổi hoặc hủy vị trí. Sau khi Khoa đóng đợt đăng ký, các nút duyệt sẽ tự động mở khóa.'
+            : 'Mỗi sinh viên chỉ đăng ký một vị trí. Doanh nghiệp xem hồ sơ và duyệt, không cần phỏng vấn.'}
         </p>
       </div>
 
@@ -186,7 +195,12 @@ export default function DuyetDangKyPage() {
                       <button
                         type="button"
                         className="btn btn-success btn-sm"
-                        disabled={sv.approvalStatus === 'approved'}
+                        disabled={isRegistrationOpen || sv.approvalStatus === 'approved'}
+                        title={
+                          isRegistrationOpen
+                            ? 'Chờ Khoa đóng đợt đăng ký để mở khóa thao tác duyệt'
+                            : undefined
+                        }
                         onClick={() => updateStudentApproval(sv.id, 'approved')}
                       >
                         Duyệt
@@ -194,7 +208,12 @@ export default function DuyetDangKyPage() {
                       <button
                         type="button"
                         className="btn btn-danger-outline btn-sm"
-                        disabled={sv.approvalStatus === 'rejected'}
+                        disabled={isRegistrationOpen || sv.approvalStatus === 'rejected'}
+                        title={
+                          isRegistrationOpen
+                            ? 'Chờ Khoa đóng đợt đăng ký để mở khóa thao tác từ chối'
+                            : undefined
+                        }
                         onClick={() => updateStudentApproval(sv.id, 'rejected')}
                       >
                         Từ chối

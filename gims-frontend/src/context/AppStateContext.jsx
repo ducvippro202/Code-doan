@@ -232,6 +232,12 @@ export function AppStateProvider({ children }) {
   };
 
   const updateStudentApproval = (studentId, newApprovalStatus) => {
+    const activeBatch = state.batches[0];
+    if (activeBatch?.status === 'open') {
+      showToast('Đợt đăng ký đang mở, chỉ duyệt được sau khi Khoa đóng đợt', 'warning');
+      return;
+    }
+
     const targetSv = state.students.find((s) => s.id === studentId);
     if (!targetSv) return;
 
@@ -270,6 +276,12 @@ export function AppStateProvider({ children }) {
   };
 
   const approveAllPendingForCompany = () => {
+    const activeBatch = state.batches[0];
+    if (activeBatch?.status === 'open') {
+      showToast('Đợt đăng ký đang mở, chỉ duyệt được sau khi Khoa đóng đợt', 'warning');
+      return;
+    }
+
     setState((prev) => {
       const students = prev.students.map((sv) =>
         sv.company === 'Viện Khoa học Thủy lợi Việt Nam' && sv.approvalStatus === 'pending'

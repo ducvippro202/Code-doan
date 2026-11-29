@@ -533,7 +533,126 @@
   color: var(--gims-text-primary);
 }
 
+/* ---- ĐỢT ĐĂNG KÝ THỰC TẬP (Giảng viên / Khoa) ---- */
+.batch-status-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gims-space-4);
+  padding: var(--gims-space-4) var(--gims-space-5);
+  margin-bottom: var(--gims-space-6);
+  background: var(--gims-bg-surface);
+  border: 1px solid var(--gims-border-default);
+  border-radius: var(--gims-radius-lg);
+  flex-wrap: wrap;
+}
+
+.batch-status-info {
+  flex: 1;
+  min-width: 260px;
+}
+
+.batch-status-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--gims-text-primary);
+}
+
+.batch-status-desc {
+  margin: var(--gims-space-1) 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--gims-text-tertiary);
+}
+
+.batch-status-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--gims-space-2);
+  flex-wrap: wrap;
+  margin-top: var(--gims-space-2);
+  font-size: 12px;
+  color: var(--gims-text-secondary);
+}
+
+.batch-status-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--gims-space-1);
+  flex-shrink: 0;
+}
+
+.batch-status-hint {
+  margin: 0;
+  max-width: 340px;
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--gims-text-tertiary);
+}
+
+.btn-outline-navy {
+  background: var(--gims-bg-card);
+  color: var(--gims-interactive-primary);
+  border-color: var(--gims-interactive-primary);
+}
+
+.btn-outline-navy:hover:not(:disabled) {
+  background: var(--gims-interactive-primary-subtle);
+  color: var(--gims-interactive-primary-hover);
+  border-color: var(--gims-interactive-primary-hover);
+}
+
+.batch-table-header {
+  background: var(--gims-bg-subtle);
+  border-bottom-color: var(--gims-border-default);
+  border-top-left-radius: var(--gims-radius-lg);
+  border-top-right-radius: var(--gims-radius-lg);
+}
+
+.batch-table-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--gims-text-tertiary);
+}
+
+.batch-table-wrap {
+  border: 0;
+  border-radius: 0 0 var(--gims-radius-lg) var(--gims-radius-lg);
+}
+
+.batch-table-total-row td {
+  background: var(--gims-bg-surface);
+  border-top: 1px solid var(--gims-border-default);
+}
+
+.batch-section-heading {
+  margin: 0 0 var(--gims-space-3);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gims-text-secondary);
+}
+
+.text-center {
+  text-align: center;
+}
+
 @media (max-width: 820px) {
+  .batch-status-action {
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .batch-status-hint {
+    text-align: left;
+  }
+
   .login-page {
     grid-template-columns: 1fr;
   }

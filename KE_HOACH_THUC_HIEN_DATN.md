@@ -40,7 +40,7 @@ File này là **bảng điều khiển tiến độ trung tâm** của toàn b�
 ### 2.2. Các thiếu sót & lỗi tồn đọng cần xử lý
 - [ ] **0% Backend & CSDL:** Chưa có `schema.sql`, chưa khởi tạo Spring Boot hay API nào.
 - [ ] **0% Frontend ReactJS thật:** `Code/` hiện mới là HTML export Figma, chưa kết nối dữ liệu thật.
-- [ ] **Thiếu 1 màn hình nghiệp vụ:** Mục **`Đợt đăng ký`** (vai trò Giảng viên / Khoa) có trên sidebar nhưng chưa có màn hình.
+- [x] **Hoàn thiện màn hình thứ 16 (`Đợt đăng ký`):** Đã bổ sung mẫu `Code/RegistrationBatch.html` và hoàn thiện đầy đủ trang `gims-frontend/src/pages/giangvien/DotDangKyPage.jsx` (thẻ đóng/mở đợt + bảng *Tình hình đăng ký và duyệt theo vị trí* + đồng bộ khóa/mở duyệt phía Doanh nghiệp).
 - [ ] **Dư file nháp trong `Code/`:** `test.html` (trùng `InternshipApproval.html`), `test1.html` (trùng form đăng vị trí mới).
 - [ ] **Lỗi trong `Bảng biểu/`:** `Usecase tổng quát.drawio` nối nhầm `Phê duyệt vị trí thực tập --> Doanh nghiệp` (đúng là `Văn phòng khoa / Giảng viên`), một số mũi tên ngược chiều, thiếu UC duyệt đăng ký/đợt đăng ký/thống kê; 2 file `.drawio` trống; chưa có Activity, Sequence, Class, ERD.
 - [ ] **Lỗi thông tin hành chính trong `Theo dõi/Phieu theo doi HD_HPTN_P3.docx`:** Ghi nhầm tên GVHD (`PGS. TS Lê Nguyễn Tuấn` thiếu chữ `Thành`), ghi `HKII-2026-2027`, năm `2025`, và dùng nhầm mẫu *"Đối với sinh viên không đủ điều kiện đề xuất hội đồng"*.
@@ -66,7 +66,7 @@ File này là **bảng điều khiển tiến độ trung tâm** của toàn b�
 | **CP-08** | GĐ 3: Frontend | Khởi tạo ReactJS (Vite) + Layout chuẩn TLU + Trang Đăng nhập JWT & Auth Guard | 15/12/2026 | 4% | 🔄 Đã có UI, chờ nối API | — |
 | **CP-09** | GĐ 3: Frontend | Frontend 4 màn hình **Sinh viên** kết nối API thật | 17/12/2026 | 5% | 🔄 Đã có UI, chờ nối API | — |
 | **CP-10** | GĐ 3: Frontend | Frontend 5 màn hình **Doanh nghiệp** kết nối API thật | 19/12/2026 | 5% | 🔄 Đã có UI, chờ nối API | — |
-| **CP-11** | GĐ 3: Frontend | Frontend 6 màn hình **Giảng viên / Khoa** (gồm trang `Đợt đăng ký` mới) | 21/12/2026 | 6% | 🔄 Đã có UI, chờ mẫu Đợt ĐK + nối API | — |
+| **CP-11** | GĐ 3: Frontend | Frontend 6 màn hình **Giảng viên / Khoa** (gồm trang `Đợt đăng ký` mới) | 21/12/2026 | 6% | 🔄 Đã đủ UI 6/6, chờ nối API | — |
 | **CP-12** | GĐ 4: Kiểm thử | Kiểm thử tích hợp toàn luồng (E2E), sửa lỗi, chụp ảnh giao diện báo cáo | 24/12/2026 | 5% | ⬜ Chưa làm | — |
 | **CP-13** | GĐ 4: UML chi tiết | Hoàn thiện Đặc tả Use Case, Biểu đồ Hoạt động (Activity) & Tuần tự (Sequence) | 27/12/2026 | 5% | ⬜ Chưa làm | — |
 | **CP-14** | GĐ 5: Báo cáo | Viết hoàn chỉnh Báo cáo ĐATN (Word, 5 chương chuẩn TS. Thành) + sửa Phiếu TD | 01/01/2027 | 10% | ⬜ Chưa làm | — |
