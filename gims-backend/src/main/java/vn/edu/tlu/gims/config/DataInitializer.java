@@ -78,7 +78,9 @@ public class DataInitializer implements CommandLineRunner {
         Major mMt   = majorRepository.save(new Major("MT",   "Môi trường", "Kỹ thuật môi trường nước và quan trắc"));
 
         // 2. Giảng viên / Khoa (mật khẩu: 123456)
-        User uGv = userRepository.save(new User("GV102", staffHash, "TS. Trần Thị Bình", "binh.tt@tlu.edu.vn", Role.GIANGVIEN));
+        User uGv = new User("GV102", staffHash, "TS. Trần Thị Bình", "binh.tt@tlu.edu.vn", Role.GIANGVIEN);
+        uGv.setPhone("0912345102");
+        uGv = userRepository.save(uGv);
         Lecturer gvBinh = new Lecturer();
         gvBinh.setUser(uGv);
         gvBinh.setLecturerCode("GV102");
@@ -88,29 +90,29 @@ public class DataInitializer implements CommandLineRunner {
 
         // 3. Doanh nghiệp (mật khẩu: 123456)
         Company cVawr = createCompany("vienkhthuyloi", staffHash, "Viện Khoa học Thủy lợi Việt Nam", "Viện KH Thủy lợi VN",
-                "171 Tây Sơn, Đống Đa, Hà Nội", "tuyendung@vawr.org.vn", "ThS. Nguyễn Hoàng Long");
+                "171 Tây Sơn, Đống Đa, Hà Nội", "tuyendung@vawr.org.vn", "ThS. Nguyễn Hoàng Long", "02438522201", "https://vawr.org.vn");
         Company cEvn = createCompany("evnhanoi", staffHash, "Tập đoàn Điện lực Việt Nam (EVN)", "EVN Hà Nội",
-                "11 Cửa Bắc, Ba Đình, Hà Nội", "hr@evn.com.vn", "KS. Phạm Quang Minh");
+                "11 Cửa Bắc, Ba Đình, Hà Nội", "hr@evn.com.vn", "KS. Phạm Quang Minh", "02466946789", "https://evn.com.vn");
         Company cHec2 = createCompany(null, staffHash, "Công ty CP Tư vấn Xây dựng Thủy lợi", "Tư vấn XD Thủy lợi",
-                "Quận 1, TP. Hồ Chí Minh", "hr@hec2.com.vn", "ThS. Đỗ Văn Hùng");
+                "Quận 1, TP. Hồ Chí Minh", "hr@hec2.com.vn", "ThS. Đỗ Văn Hùng", null, "https://hec2.com.vn");
         Company cTctl = createCompany("tongcucthuyloi", staffHash, "Tổng cục Thủy lợi", "Tổng cục Thủy lợi",
-                "2 Ngọc Hà, Ba Đình, Hà Nội", "contact@tongcucthuyloi.gov.vn", "TS. Nguyễn Hải Đăng");
+                "2 Ngọc Hà, Ba Đình, Hà Nội", "contact@tongcucthuyloi.gov.vn", "TS. Nguyễn Hải Đăng", "02437335701", "https://tongcucthuyloi.gov.vn");
         Company cBql = createCompany(null, staffHash, "Ban Quản lý Dự án Đê điều Trung ương", "BQL Đê điều TW",
-                "Hà Nội", "info@dedieutw.gov.vn", "KS. Trần Quốc Toản");
+                "Hà Nội", "info@dedieutw.gov.vn", "KS. Trần Quốc Toản", null, null);
         Company cCem = createCompany("quantracmt", staffHash, "Trung tâm Quan trắc Môi trường", "TT Quan trắc MT",
-                "556 Nguyễn Văn Cừ, Hà Nội", "info@cem.gov.vn", "ThS. Lê Thị Hồng Nhung");
+                "556 Nguyễn Văn Cừ, Hà Nội", "info@cem.gov.vn", "ThS. Lê Thị Hồng Nhung", "02435771816", "https://cem.gov.vn");
         Company cXd4 = createCompany("xdthuyloi4", staffHash, "Công ty CP Xây dựng Thủy lợi 4", "CP XD Thủy lợi 4",
-                "TP. Vinh, Nghệ An", "hr@xdthuyloi4.vn", "KS. Hoàng Đức Thịnh");
+                "TP. Vinh, Nghệ An", "hr@xdthuyloi4.vn", "KS. Hoàng Đức Thịnh", "02383842104", null);
 
         // 4. Sinh viên (username: tên không dấu viết liền, mật khẩu: sinhvien123)
-        Student svAn    = createStudent("nguyenvanan", "2051060123", studentHash, "Nguyễn Văn An", "an.nv2051060123@e.tlu.edu.vn", mCttl, "64CTTL1", "3.30", InternStatus.IN_PROGRESS, "A");
-        Student svHuong = createStudent("tranthihuong", "2051060145", studentHash, "Trần Thị Hương", "huong.tt2051060145@e.tlu.edu.vn", mCttl, "64CTTL1", "3.40", InternStatus.IN_PROGRESS, "H");
-        Student svQuan  = createStudent("leminhquan", "2051060167", studentHash, "Lê Minh Quân", "quan.lm2051060167@e.tlu.edu.vn", mXddd, "64XDDD1", "3.10", InternStatus.IN_PROGRESS, "Q");
-        Student svLan   = createStudent("phamngoclan", "2051060189", studentHash, "Phạm Ngọc Lan", "lan.pn2051060189@e.tlu.edu.vn", mCttl, "64CTTL2", "2.90", InternStatus.NEEDS_ATTENTION, "L");
-        Student svBinh  = createStudent("hoangvanbinh", "2051060201", studentHash, "Hoàng Văn Bình", "binh.hv2051060201@e.tlu.edu.vn", mDkt, "64DKT1", "3.20", InternStatus.IN_PROGRESS, "B");
-        Student svCuc   = createStudent("vuthicuc", "2051060213", studentHash, "Vũ Thị Cúc", "cuc.vt2051060213@e.tlu.edu.vn", mCttl, "64CTTL2", "3.00", InternStatus.IN_PROGRESS, "C");
-        Student svTuan  = createStudent("dangminhtuan", "2051060225", studentHash, "Đặng Minh Tuấn", "tuan.dm2051060225@e.tlu.edu.vn", mQh, "64QH1", "2.80", InternStatus.NOT_STARTED, "T");
-        Student svDieu  = createStudent("ngothidieu", "2051060237", studentHash, "Ngô Thị Diệu", "dieu.nt2051060237@e.tlu.edu.vn", mMt, "64MT1", "3.60", InternStatus.IN_PROGRESS, "D");
+        Student svAn    = createStudent("nguyenvanan", "2051060123", studentHash, "Nguyễn Văn An", "an.nv2051060123@e.tlu.edu.vn", "0981123123", mCttl, "64CTTL1", "3.30", InternStatus.IN_PROGRESS, "A", "AutoCAD, HEC-RAS, GIS", "Mong muốn thực tập thiết kế công trình thủy lợi và mô phỏng thủy lực thực tế.");
+        Student svHuong = createStudent("tranthihuong", "2051060145", studentHash, "Trần Thị Hương", "huong.tt2051060145@e.tlu.edu.vn", "0982145145", mCttl, "64CTTL1", "3.40", InternStatus.IN_PROGRESS, "H", "AutoCAD, HEC-RAS, Excel", "Tập trung nâng cao kỹ năng tính toán thủy lực và đọc bản vẽ kỹ thuật.");
+        Student svQuan  = createStudent("leminhquan", "2051060167", studentHash, "Lê Minh Quân", "quan.lm2051060167@e.tlu.edu.vn", "0983167167", mXddd, "64XDDD1", "3.10", InternStatus.IN_PROGRESS, "Q", "AutoCAD, Revit, MS Project", "Hướng tới vị trí kỹ sư thiết kế kết cấu và quản lý hồ sơ thi công.");
+        Student svLan   = createStudent("phamngoclan", "2051060189", studentHash, "Phạm Ngọc Lan", "lan.pn2051060189@e.tlu.edu.vn", "0984189189", mCttl, "64CTTL2", "2.90", InternStatus.NEEDS_ATTENTION, "L", "AutoCAD, Word, Excel", "Rèn luyện kỹ năng lập hồ sơ thiết kế và báo cáo kỹ thuật tại doanh nghiệp.");
+        Student svBinh  = createStudent("hoangvanbinh", "2051060201", studentHash, "Hoàng Văn Bình", "binh.hv2051060201@e.tlu.edu.vn", "0985201201", mDkt, "64DKT1", "3.20", InternStatus.IN_PROGRESS, "B", "PLAXIS, AutoCAD, GIS", "Định hướng khảo sát địa chất công trình và xử lý nền móng.");
+        Student svCuc   = createStudent("vuthicuc", "2051060213", studentHash, "Vũ Thị Cúc", "cuc.vt2051060213@e.tlu.edu.vn", "0986213213", mCttl, "64CTTL2", "3.00", InternStatus.IN_PROGRESS, "C", "MS Project, Excel, AutoCAD", "Mong muốn học hỏi quy trình quản lý tiến độ và nghiệm thu dự án.");
+        Student svTuan  = createStudent("dangminhtuan", "2051060225", studentHash, "Đặng Minh Tuấn", "tuan.dm2051060225@e.tlu.edu.vn", "0987225225", mQh, "64QH1", "2.80", InternStatus.NOT_STARTED, "T", "ArcGIS, Excel, Phân tích số liệu", "Tìm kiếm môi trường thực tập về quy hoạch lưu vực và tài nguyên nước.");
+        Student svDieu  = createStudent("ngothidieu", "2051060237", studentHash, "Ngô Thị Diệu", "dieu.nt2051060237@e.tlu.edu.vn", "0988237237", mMt, "64MT1", "3.60", InternStatus.IN_PROGRESS, "D", "MIKE FLOOD, Phân tích mẫu nước, GIS", "Quan tâm đến quan trắc môi trường nước và mô phỏng chất lượng nước.");
 
         // 5. Đợt thực tập
         InternshipBatch bHk2 = new InternshipBatch();
@@ -267,16 +269,19 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private Company createCompany(String username, String hash, String name, String shortName,
-                                  String address, String email, String rep) {
+                                  String address, String email, String rep, String phone, String website) {
         User u = null;
         if (username != null) {
-            u = userRepository.save(new User(username, hash, name, email, Role.DOANHNGHIEP));
+            User newUser = new User(username, hash, name, email, Role.DOANHNGHIEP);
+            newUser.setPhone(phone);
+            u = userRepository.save(newUser);
         }
         Company c = new Company();
         c.setUser(u);
         c.setName(name);
         c.setShortName(shortName);
         c.setAddress(address);
+        c.setWebsite(website);
         c.setContactEmail(email);
         c.setRepresentative(rep);
         c.setApproved(true);
@@ -284,9 +289,11 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private Student createStudent(String username, String studentCode, String hash, String fullName,
-                                  String email, Major major, String className, String gpa,
-                                  InternStatus status, String avatar) {
-        User u = userRepository.save(new User(username, hash, fullName, email, Role.SINHVIEN));
+                                  String email, String phone, Major major, String className, String gpa,
+                                  InternStatus status, String avatar, String skillsText, String bio) {
+        User newUser = new User(username, hash, fullName, email, Role.SINHVIEN);
+        newUser.setPhone(phone);
+        User u = userRepository.save(newUser);
         Student s = new Student();
         s.setUser(u);
         s.setStudentCode(studentCode);
@@ -295,6 +302,8 @@ public class DataInitializer implements CommandLineRunner {
         s.setGpa(new BigDecimal(gpa));
         s.setInternStatus(status);
         s.setAvatarLetter(avatar);
+        s.setSkillsText(skillsText);
+        s.setBio(bio);
         return studentRepository.save(s);
     }
 

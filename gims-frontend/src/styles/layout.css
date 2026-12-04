@@ -286,6 +286,44 @@
   color: var(--gims-text-on-primary);
 }
 
+.header-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gims-space-2);
+  height: 36px;
+  padding: 0 var(--gims-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--gims-radius-sm);
+  background: transparent;
+  color: var(--gims-text-on-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--gims-transition-state), border-color var(--gims-transition-state);
+}
+
+.header-profile-btn:hover {
+  background: var(--gims-nav-item-hover-bg);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.header-profile-btn.is-active {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.header-profile-btn:focus-visible {
+  outline: 2px solid var(--gims-nav-item-active-bg);
+  outline-offset: 2px;
+}
+
+.header-user-name {
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .header-role-tag {
   padding: 2px 8px;
   border-radius: var(--gims-radius-pill);
@@ -399,6 +437,10 @@
 @media (max-width: 600px) {
   .header-role-tag {
     display: none;
+  }
+
+  .header-user-name {
+    max-width: 130px;
   }
 
   .page-title {

@@ -79,12 +79,21 @@ export function AuthProvider({ children }) {
     return profile;
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    const profile = await authApi.me();
+    if (profile) {
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(profile));
+      setCurrentUser(profile);
+    }
+    return profile;
+  }, []);
+
   const logout = useCallback(() => {
     clearSession();
   }, [clearSession]);
 
   return (
-    <AuthContext.Provider value={{ currentUser, initializing, login, logout }}>
+    <AuthContext.Provider value={{ currentUser, initializing, login, logout, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

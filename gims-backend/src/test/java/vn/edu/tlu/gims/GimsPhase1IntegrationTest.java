@@ -280,4 +280,86 @@ class GimsPhase1IntegrationTest {
                 .andExpect(jsonPath("$.data.finalScore").value(8.8))
                 .andExpect(jsonPath("$.data.rankLabel").value("Giỏi"));
     }
+
+    @Test
+    void testProfileAndChangePasswordForAllRoles() throws Exception {
+        String svToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        String dnToken = loginAndGetToken("vienkhthuyloi", "123456", "DOANHNGHIEP");
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+
+        // 1. Sinh viên xem và cập nhật hồ sơ thực tập (không đổi được fullName)
+        mockMvc.perform(get("/api/profile/me").header("Authorization", "Bearer " + svToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.studentCode").value("2051060123"))
+                .andExpect(jsonPath("$.data.majorName").value("Công trình Thủy lợi"));
+
+        mockMvc.perform(put("/api/profile/me")
+                        .header("Authorization", "Bearer " + svToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "Ten Gia Mao",
+                                  "email": "an.updated@e.tlu.edu.vn",
+                                  "phone": "0911222333",
+                                  "skillsText": "AutoCAD, HEC-RAS, Python",
+                                  "bio": "Thực tập kỹ sư thủy lợi."
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("Nguyễn Văn An"))
+                .andExpect(jsonPath("$.data.email").value("an.updated@e.tlu.edu.vn"))
+                .andExpect(jsonPath("$.data.phone").value("0911222333"))
+                .andExpect(jsonPath("$.data.skillsText").value("AutoCAD, HEC-RAS, Python"));
+
+        // 2. Doanh nghiệp xem và cập nhật thông tin đơn vị
+        mockMvc.perform(put("/api/profile/me")
+                        .header("Authorization", "Bearer " + dnToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "companyName": "Viện Khoa học Thủy lợi Việt Nam",
+                                  "companyShortName": "Viện KH Thủy lợi VN",
+                                  "representative": "TS. Nguyễn Hoàng Long",
+                                  "contactEmail": "tuyendung@vawr.org.vn",
+                                  "phone": "02438522299",
+                                  "address": "171 Tây Sơn, Đống Đa, Hà Nội",
+                                  "website": "vawr.org.vn"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.representative").value("TS. Nguyễn Hoàng Long"))
+                .andExpect(jsonPath("$.data.website").value("https://vawr.org.vn"))
+                .andExpect(jsonPath("$.data.activePositionsCount", greaterThanOrEqualTo(1)));
+
+        // 3. Giảng viên xem và cập nhật thông tin liên hệ
+        mockMvc.perform(put("/api/profile/me")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "TS. Trần Thị Bình",
+                                  "email": "binh.tt@tlu.edu.vn",
+                                  "phone": "0912345999"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.lecturerCode").value("GV102"))
+                .andExpect(jsonPath("$.data.phone").value("0912345999"))
+                .andExpect(jsonPath("$.data.totalStudentsCount").value(8));
+
+        // 4. Đổi mật khẩu thành công và đăng nhập lại bằng mật khẩu mới
+        mockMvc.perform(post("/api/auth/change-password")
+                        .header("Authorization", "Bearer " + svToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "sinhvien123",
+                                  "newPassword": "sinhvien456"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        loginAndGetToken("nguyenvanan", "sinhvien456", "SINHVIEN");
+    }
 }

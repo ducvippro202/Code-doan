@@ -16,6 +16,7 @@ import {
   MenuIcon,
   SearchIcon,
   StarIcon,
+  UserIcon,
   UsersIcon,
 } from './Icons';
 
@@ -61,6 +62,8 @@ export default function PortalLayout() {
   const roleInfo = ROLE_META[currentUser.role] || {
     label: currentUser.role,
     sectionLabel: 'Cổng GIMS',
+    profilePath: '/dang-nhap',
+    profileLabel: 'Hồ sơ tài khoản',
   };
 
   const menuByRole = {
@@ -213,6 +216,20 @@ export default function PortalLayout() {
             </NavLink>
           ))}
         </nav>
+
+        <div className="sidebar-footer">
+          <NavLink
+            to={roleInfo.profilePath}
+            title={roleInfo.profileLabel}
+            onClick={() => setMobileOpen(false)}
+            className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+          >
+            <span className="sidebar-link-icon">
+              <UserIcon />
+            </span>
+            <span className="sidebar-link-label">{roleInfo.profileLabel}</span>
+          </NavLink>
+        </div>
       </aside>
 
       <div className="portal-main-wrapper">
@@ -232,10 +249,19 @@ export default function PortalLayout() {
           </div>
 
           <div className="header-right">
-            <div className="header-user-info">
-              <span>{displayName}</span>
+            <button
+              type="button"
+              className={`header-profile-btn ${
+                location.pathname === roleInfo.profilePath ? 'is-active' : ''
+              }`}
+              onClick={() => navigate(roleInfo.profilePath)}
+              title={`Xem ${roleInfo.profileLabel.toLowerCase()}`}
+              aria-label={`Mở ${roleInfo.profileLabel.toLowerCase()} của ${displayName}`}
+            >
+              <UserIcon size={15} />
+              <span className="header-user-name">{displayName}</span>
               <span className="header-role-tag">{roleInfo.label}</span>
-            </div>
+            </button>
             <button
               type="button"
               className="header-logout-btn"

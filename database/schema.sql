@@ -34,6 +34,7 @@ CREATE TABLE users (
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(150) NOT NULL,
     email VARCHAR(150) NULL,
+    phone VARCHAR(20) NULL,
     role VARCHAR(20) NOT NULL COMMENT 'SINHVIEN | DOANHNGHIEP | GIANGVIEN',
     active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -83,6 +84,8 @@ CREATE TABLE students (
     intern_status VARCHAR(30) NOT NULL DEFAULT 'NOT_STARTED'
         COMMENT 'NOT_STARTED | IN_PROGRESS | NEEDS_ATTENTION | COMPLETED',
     avatar_letter VARCHAR(5) NULL,
+    skills_text VARCHAR(500) NULL COMMENT 'Kỹ năng chuyên môn phục vụ thực tập',
+    bio VARCHAR(500) NULL COMMENT 'Định hướng thực tập ngắn',
     CONSTRAINT fk_students_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_students_major FOREIGN KEY (major_id) REFERENCES majors(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

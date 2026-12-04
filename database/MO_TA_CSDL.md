@@ -26,9 +26,10 @@
 | 3 | `password_hash` | `VARCHAR(255)` | `NOT NULL` | Mật khẩu đã mã hóa BCrypt |
 | 4 | `full_name` | `VARCHAR(150)` | `NOT NULL` | Họ tên người dùng hoặc tên đơn vị |
 | 5 | `email` | `VARCHAR(150)` | `NULL` | Email liên hệ |
-| 6 | `role` | `VARCHAR(20)` | `NOT NULL` | Vai trò: `SINHVIEN`, `DOANHNGHIEP`, `GIANGVIEN` |
-| 7 | `active` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Trạng thái hoạt động tài khoản |
-| 8 | `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Thời điểm tạo tài khoản |
+| 6 | `phone` | `VARCHAR(20)` | `NULL` | Số điện thoại liên hệ phục vụ thực tập |
+| 7 | `role` | `VARCHAR(20)` | `NOT NULL` | Vai trò: `SINHVIEN`, `DOANHNGHIEP`, `GIANGVIEN` |
+| 8 | `active` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Trạng thái hoạt động tài khoản |
+| 9 | `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Thời điểm tạo tài khoản |
 
 ### 2. Bảng `majors` (Chuyên ngành)
 | STT | Thuộc tính | Kiểu dữ liệu | Ràng buộc | Mô tả |
@@ -71,6 +72,8 @@
 | 6 | `gpa` | `DECIMAL(3,2)` | `NULL` | Điểm trung bình tích lũy thang 4 |
 | 7 | `intern_status` | `VARCHAR(30)` | `NOT NULL` | `NOT_STARTED`, `IN_PROGRESS`, `NEEDS_ATTENTION`, `COMPLETED` |
 | 8 | `avatar_letter` | `VARCHAR(5)` | `NULL` | Chữ cái đại diện hiển thị avatar |
+| 9 | `skills_text` | `VARCHAR(500)` | `NULL` | Kỹ năng chuyên môn phục vụ thực tập |
+| 10 | `bio` | `VARCHAR(500)` | `NULL` | Giới thiệu ngắn / định hướng thực tập |
 
 ### 6. Bảng `internship_batches` (Đợt đăng ký thực tập)
 | STT | Thuộc tính | Kiểu dữ liệu | Ràng buộc | Mô tả |

@@ -37,6 +37,12 @@ public class Student {
     @Column(name = "avatar_letter", length = 5)
     private String avatarLetter;
 
+    @Column(name = "skills_text", length = 500)
+    private String skillsText;
+
+    @Column(length = 500)
+    private String bio;
+
     public Student() {}
 
     public Long getId() { return id; }
@@ -62,4 +68,10 @@ public class Student {
 
     public String getAvatarLetter() { return avatarLetter; }
     public void setAvatarLetter(String avatarLetter) { this.avatarLetter = avatarLetter; }
+
+    public String getSkillsText() { return skillsText; }
+    public void setSkillsText(String skillsText) { this.skillsText = skillsText; }
+
+    public String getBio() { return bio; }
+    public void setBio(String bio) { this.bio = bio; }
 }

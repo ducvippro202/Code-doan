@@ -19,46 +19,46 @@ INSERT INTO majors (id, code, name, description) VALUES
 -- 2. Tài khoản người dùng (BCrypt đã xác thực trực tiếp bằng Spring Security BCrypt)
 -- "123456"      -> $2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2
 -- "sinhvien123" -> $2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane
-INSERT INTO users (id, username, password_hash, full_name, email, role, active) VALUES
-(1,  'GV102',          '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'TS. Trần Thị Bình', 'binh.tt@tlu.edu.vn', 'GIANGVIEN', TRUE),
-(2,  'vienkhthuyloi',  '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Viện Khoa học Thủy lợi Việt Nam', 'tuyendung@vawr.org.vn', 'DOANHNGHIEP', TRUE),
-(3,  'evnhanoi',       '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Tập đoàn Điện lực Việt Nam (EVN)', 'hr@evn.com.vn', 'DOANHNGHIEP', TRUE),
-(4,  'tongcucthuyloi', '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Tổng cục Thủy lợi', 'contact@tongcucthuyloi.gov.vn', 'DOANHNGHIEP', TRUE),
-(5,  'quantracmt',     '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Trung tâm Quan trắc Môi trường', 'info@cem.gov.vn', 'DOANHNGHIEP', TRUE),
-(6,  'xdthuyloi4',     '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Công ty CP Xây dựng Thủy lợi 4', 'hr@xdthuyloi4.vn', 'DOANHNGHIEP', TRUE),
-(7,  'nguyenvanan',    '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Nguyễn Văn An', 'an.nv2051060123@e.tlu.edu.vn', 'SINHVIEN', TRUE),
-(8,  'tranthihuong',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Trần Thị Hương', 'huong.tt2051060145@e.tlu.edu.vn', 'SINHVIEN', TRUE),
-(9,  'leminhquan',     '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Lê Minh Quân', 'quan.lm2051060167@e.tlu.edu.vn', 'SINHVIEN', TRUE),
-(10, 'phamngoclan',    '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Phạm Ngọc Lan', 'lan.pn2051060189@e.tlu.edu.vn', 'SINHVIEN', TRUE),
-(11, 'hoangvanbinh',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Hoàng Văn Bình', 'binh.hv2051060201@e.tlu.edu.vn', 'SINHVIEN', TRUE),
-(12, 'vuthicuc',       '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Vũ Thị Cúc', 'cuc.vt2051060213@e.tlu.edu.vn', 'SINHVIEN', TRUE),
-(13, 'dangminhtuan',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Đặng Minh Tuấn', 'tuan.dm2051060225@e.tlu.edu.vn', 'SINHVIEN', TRUE),
-(14, 'ngothidieu',     '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Ngô Thị Diệu', 'dieu.nt2051060237@e.tlu.edu.vn', 'SINHVIEN', TRUE);
+INSERT INTO users (id, username, password_hash, full_name, email, phone, role, active) VALUES
+(1,  'GV102',          '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'TS. Trần Thị Bình', 'binh.tt@tlu.edu.vn', '0912345102', 'GIANGVIEN', TRUE),
+(2,  'vienkhthuyloi',  '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Viện Khoa học Thủy lợi Việt Nam', 'tuyendung@vawr.org.vn', '02438522201', 'DOANHNGHIEP', TRUE),
+(3,  'evnhanoi',       '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Tập đoàn Điện lực Việt Nam (EVN)', 'hr@evn.com.vn', '02466946789', 'DOANHNGHIEP', TRUE),
+(4,  'tongcucthuyloi', '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Tổng cục Thủy lợi', 'contact@tongcucthuyloi.gov.vn', '02437335701', 'DOANHNGHIEP', TRUE),
+(5,  'quantracmt',     '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Trung tâm Quan trắc Môi trường', 'info@cem.gov.vn', '02435771816', 'DOANHNGHIEP', TRUE),
+(6,  'xdthuyloi4',     '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'Công ty CP Xây dựng Thủy lợi 4', 'hr@xdthuyloi4.vn', '02383842104', 'DOANHNGHIEP', TRUE),
+(7,  'nguyenvanan',    '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Nguyễn Văn An', 'an.nv2051060123@e.tlu.edu.vn', '0981123123', 'SINHVIEN', TRUE),
+(8,  'tranthihuong',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Trần Thị Hương', 'huong.tt2051060145@e.tlu.edu.vn', '0982145145', 'SINHVIEN', TRUE),
+(9,  'leminhquan',     '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Lê Minh Quân', 'quan.lm2051060167@e.tlu.edu.vn', '0983167167', 'SINHVIEN', TRUE),
+(10, 'phamngoclan',    '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Phạm Ngọc Lan', 'lan.pn2051060189@e.tlu.edu.vn', '0984189189', 'SINHVIEN', TRUE),
+(11, 'hoangvanbinh',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Hoàng Văn Bình', 'binh.hv2051060201@e.tlu.edu.vn', '0985201201', 'SINHVIEN', TRUE),
+(12, 'vuthicuc',       '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Vũ Thị Cúc', 'cuc.vt2051060213@e.tlu.edu.vn', '0986213213', 'SINHVIEN', TRUE),
+(13, 'dangminhtuan',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Đặng Minh Tuấn', 'tuan.dm2051060225@e.tlu.edu.vn', '0987225225', 'SINHVIEN', TRUE),
+(14, 'ngothidieu',     '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Ngô Thị Diệu', 'dieu.nt2051060237@e.tlu.edu.vn', '0988237237', 'SINHVIEN', TRUE);
 
 -- 3. Giảng viên / Khoa
 INSERT INTO lecturers (id, user_id, lecturer_code, degree, department) VALUES
 (1, 1, 'GV102', 'TS.', 'Khoa Công trình – Trường Đại học Thủy Lợi');
 
 -- 4. Doanh nghiệp liên kết
-INSERT INTO companies (id, user_id, name, short_name, address, contact_email, representative, approved) VALUES
-(1, 2, 'Viện Khoa học Thủy lợi Việt Nam', 'Viện KH Thủy lợi VN', '171 Tây Sơn, Đống Đa, Hà Nội', 'tuyendung@vawr.org.vn', 'ThS. Nguyễn Hoàng Long', TRUE),
-(2, 3, 'Tập đoàn Điện lực Việt Nam (EVN)', 'EVN Hà Nội', '11 Cửa Bắc, Ba Đình, Hà Nội', 'hr@evn.com.vn', 'KS. Phạm Quang Minh', TRUE),
-(3, NULL, 'Công ty CP Tư vấn Xây dựng Thủy lợi', 'Tư vấn XD Thủy lợi', 'Quận 1, TP. Hồ Chí Minh', 'hr@hec2.com.vn', 'ThS. Đỗ Văn Hùng', TRUE),
-(4, 4, 'Tổng cục Thủy lợi', 'Tổng cục Thủy lợi', '2 Ngọc Hà, Ba Đình, Hà Nội', 'contact@tongcucthuyloi.gov.vn', 'TS. Nguyễn Hải Đăng', TRUE),
-(5, NULL, 'Ban Quản lý Dự án Đê điều Trung ương', 'BQL Đê điều TW', 'Hà Nội', 'info@dedieutw.gov.vn', 'KS. Trần Quốc Toản', TRUE),
-(6, 5, 'Trung tâm Quan trắc Môi trường', 'TT Quan trắc MT', '556 Nguyễn Văn Cừ, Hà Nội', 'info@cem.gov.vn', 'ThS. Lê Thị Hồng Nhung', TRUE),
-(7, 6, 'Công ty CP Xây dựng Thủy lợi 4', 'CP XD Thủy lợi 4', 'TP. Vinh, Nghệ An', 'hr@xdthuyloi4.vn', 'KS. Hoàng Đức Thịnh', TRUE);
+INSERT INTO companies (id, user_id, name, short_name, address, website, contact_email, representative, approved) VALUES
+(1, 2, 'Viện Khoa học Thủy lợi Việt Nam', 'Viện KH Thủy lợi VN', '171 Tây Sơn, Đống Đa, Hà Nội', 'https://vawr.org.vn', 'tuyendung@vawr.org.vn', 'ThS. Nguyễn Hoàng Long', TRUE),
+(2, 3, 'Tập đoàn Điện lực Việt Nam (EVN)', 'EVN Hà Nội', '11 Cửa Bắc, Ba Đình, Hà Nội', 'https://evn.com.vn', 'hr@evn.com.vn', 'KS. Phạm Quang Minh', TRUE),
+(3, NULL, 'Công ty CP Tư vấn Xây dựng Thủy lợi', 'Tư vấn XD Thủy lợi', 'Quận 1, TP. Hồ Chí Minh', 'https://hec2.com.vn', 'hr@hec2.com.vn', 'ThS. Đỗ Văn Hùng', TRUE),
+(4, 4, 'Tổng cục Thủy lợi', 'Tổng cục Thủy lợi', '2 Ngọc Hà, Ba Đình, Hà Nội', 'https://tongcucthuyloi.gov.vn', 'contact@tongcucthuyloi.gov.vn', 'TS. Nguyễn Hải Đăng', TRUE),
+(5, NULL, 'Ban Quản lý Dự án Đê điều Trung ương', 'BQL Đê điều TW', 'Hà Nội', NULL, 'info@dedieutw.gov.vn', 'KS. Trần Quốc Toản', TRUE),
+(6, 5, 'Trung tâm Quan trắc Môi trường', 'TT Quan trắc MT', '556 Nguyễn Văn Cừ, Hà Nội', 'https://cem.gov.vn', 'info@cem.gov.vn', 'ThS. Lê Thị Hồng Nhung', TRUE),
+(7, 6, 'Công ty CP Xây dựng Thủy lợi 4', 'CP XD Thủy lợi 4', 'TP. Vinh, Nghệ An', NULL, 'hr@xdthuyloi4.vn', 'KS. Hoàng Đức Thịnh', TRUE);
 
 -- 5. Sinh viên
-INSERT INTO students (id, user_id, student_code, major_id, class_name, gpa, intern_status, avatar_letter) VALUES
-(1, 7,  '2051060123', 1, '64CTTL1', 3.30, 'IN_PROGRESS',     'A'),
-(2, 8,  '2051060145', 1, '64CTTL1', 3.40, 'IN_PROGRESS',     'H'),
-(3, 9,  '2051060167', 2, '64XDDD1', 3.10, 'IN_PROGRESS',     'Q'),
-(4, 10, '2051060189', 1, '64CTTL2', 2.90, 'NEEDS_ATTENTION', 'L'),
-(5, 11, '2051060201', 3, '64DKT1',  3.20, 'IN_PROGRESS',     'B'),
-(6, 12, '2051060213', 1, '64CTTL2', 3.00, 'IN_PROGRESS',     'C'),
-(7, 13, '2051060225', 4, '64QH1',   2.80, 'NOT_STARTED',     'T'),
-(8, 14, '2051060237', 5, '64MT1',   3.60, 'IN_PROGRESS',     'D');
+INSERT INTO students (id, user_id, student_code, major_id, class_name, gpa, intern_status, avatar_letter, skills_text, bio) VALUES
+(1, 7,  '2051060123', 1, '64CTTL1', 3.30, 'IN_PROGRESS',     'A', 'AutoCAD, HEC-RAS, GIS', 'Mong muốn thực tập thiết kế công trình thủy lợi và mô phỏng thủy lực thực tế.'),
+(2, 8,  '2051060145', 1, '64CTTL1', 3.40, 'IN_PROGRESS',     'H', 'AutoCAD, HEC-RAS, Excel', 'Tập trung nâng cao kỹ năng tính toán thủy lực và đọc bản vẽ kỹ thuật.'),
+(3, 9,  '2051060167', 2, '64XDDD1', 3.10, 'IN_PROGRESS',     'Q', 'AutoCAD, Revit, MS Project', 'Hướng tới vị trí kỹ sư thiết kế kết cấu và quản lý hồ sơ thi công.'),
+(4, 10, '2051060189', 1, '64CTTL2', 2.90, 'NEEDS_ATTENTION', 'L', 'AutoCAD, Word, Excel', 'Rèn luyện kỹ năng lập hồ sơ thiết kế và báo cáo kỹ thuật tại doanh nghiệp.'),
+(5, 11, '2051060201', 3, '64DKT1',  3.20, 'IN_PROGRESS',     'B', 'PLAXIS, AutoCAD, GIS', 'Định hướng khảo sát địa chất công trình và xử lý nền móng.'),
+(6, 12, '2051060213', 1, '64CTTL2', 3.00, 'IN_PROGRESS',     'C', 'MS Project, Excel, AutoCAD', 'Mong muốn học hỏi quy trình quản lý tiến độ và nghiệm thu dự án.'),
+(7, 13, '2051060225', 4, '64QH1',   2.80, 'NOT_STARTED',     'T', 'ArcGIS, Excel, Phân tích số liệu', 'Tìm kiếm môi trường thực tập về quy hoạch lưu vực và tài nguyên nước.'),
+(8, 14, '2051060237', 5, '64MT1',   3.60, 'IN_PROGRESS',     'D', 'MIKE FLOOD, Phân tích mẫu nước, GIS', 'Quan tâm đến quan trắc môi trường nước và mô phỏng chất lượng nước.');
 
 -- 6. Đợt đăng ký
 INSERT INTO internship_batches (id, name, short_name, reg_start, reg_end, intern_start, intern_end, status, note) VALUES

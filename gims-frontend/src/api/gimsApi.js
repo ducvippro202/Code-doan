@@ -8,6 +8,11 @@ export const authApi = {
   changePassword: (payload) => unwrap(axiosClient.post('/auth/change-password', payload)),
 };
 
+export const profileApi = {
+  getMe: () => unwrap(axiosClient.get('/profile/me')),
+  updateMe: (payload) => unwrap(axiosClient.put('/profile/me', payload)),
+};
+
 export const majorApi = {
   getAll: () => unwrap(axiosClient.get('/majors')),
 };

@@ -4,8 +4,9 @@ import PortalLayout from '../components/PortalLayout';
 import { getRoleHomePath, ROLES } from '../constants/roles';
 import { useAuth } from '../context/AuthContext';
 
-// Trang Đăng nhập
+// Trang Đăng nhập & Hồ sơ tài khoản chung
 import DangNhapPage from '../pages/auth/DangNhapPage';
+import HoSoCaNhanPage from '../pages/common/HoSoCaNhanPage';
 
 // Các trang Sinh viên
 import HoSoDangKyPage from '../pages/sinhvien/HoSoDangKyPage';
@@ -71,6 +72,7 @@ export default function AppRouter() {
         <Route path="ho-so-dang-ky" element={<HoSoDangKyPage />} />
         <Route path="qua-trinh-thuc-tap" element={<QuaTrinhThucTapPage />} />
         <Route path="ket-qua-danh-gia" element={<KetQuaDanhGiaPage />} />
+        <Route path="ho-so-ca-nhan" element={<HoSoCaNhanPage />} />
       </Route>
 
       {/* Nhóm route Doanh nghiệp */}
@@ -88,6 +90,7 @@ export default function AppRouter() {
         <Route path="sinh-vien-thuc-tap" element={<SinhVienThucTapPage />} />
         <Route path="giao-nhiem-vu" element={<GiaoNhiemVuPage />} />
         <Route path="danh-gia-sinh-vien" element={<DanhGiaSinhVienPage />} />
+        <Route path="ho-so-doanh-nghiep" element={<HoSoCaNhanPage />} />
       </Route>
 
       {/* Nhóm route Giảng viên / Khoa */}
@@ -106,6 +109,7 @@ export default function AppRouter() {
         <Route path="theo-doi-tien-do" element={<TheoDoiTienDoPage />} />
         <Route path="cham-diem" element={<ChamDiemPage />} />
         <Route path="thong-ke-bao-cao" element={<ThongKeBaoCaoPage />} />
+        <Route path="ho-so-ca-nhan" element={<HoSoCaNhanPage />} />
       </Route>
 
       {/* Điều hướng mặc định */}

@@ -131,3 +131,17 @@ export const RotateCcwIcon = (props) => (
     <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
   </IconBase>
 );
+
+export const UserIcon = (props) => (
+  <IconBase {...props}>
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
+  </IconBase>
+);
+
+export const LockIcon = (props) => (
+  <IconBase {...props}>
+    <rect x="3" y="11" width="18" height="11" rx="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </IconBase>
+);

@@ -35,7 +35,7 @@ mvn -f gims-backend/pom.xml test
 ```
 
 ## Các nhóm REST API đã hoàn thành (Full-Stack 16/16 màn hình)
-- **Xác thực:** `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`, `GET /api/health`
+- **Xác thực & Hồ sơ tài khoản:** `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`, `GET /api/profile/me`, `PUT /api/profile/me`, `GET /api/health`
 - **Danh mục & Đợt đăng ký:** `GET /api/majors`, `GET /api/companies`, `GET/POST/PUT /api/batches`, `GET /api/batches/active`, `PATCH /api/batches/{id}/toggle-status`
 - **Vị trí tuyển dụng:**
   - SV/Chung: `GET /api/positions/approved`, `GET /api/positions/{id}`
