@@ -101,7 +101,9 @@ export default function QuaTrinhThucTapPage() {
     );
   }
 
-  if (!application) {
+  if (!application || application.status !== 'APPROVED') {
+    const isPending = application?.status === 'PENDING';
+    const isRejected = application?.status === 'REJECTED';
     return (
       <div>
         <div className="page-header">
@@ -114,15 +116,31 @@ export default function QuaTrinhThucTapPage() {
         </div>
         <EmptyState
           icon={<ClipboardCheckIcon size={22} />}
-          title="Chưa có dữ liệu quá trình thực tập"
-          description="Bạn cần đăng ký vị trí thực tập để nhận nhiệm vụ và nộp báo cáo từ doanh nghiệp."
+          title={
+            isPending
+              ? 'Hồ sơ đăng ký đang chờ doanh nghiệp duyệt'
+              : isRejected
+              ? 'Hồ sơ đăng ký chưa được doanh nghiệp tiếp nhận'
+              : 'Chưa có dữ liệu quá trình thực tập'
+          }
+          description={
+            isPending
+              ? `Bạn đã đăng ký vị trí "${application.positionTitle}" tại ${application.companyName}. Chỉ sau khi doanh nghiệp duyệt tiếp nhận, danh sách nhiệm vụ và chức năng nộp báo cáo mới được mở.`
+              : isRejected
+              ? `Hồ sơ tại ${application.companyName} đã bị từ chối. Vui lòng hủy hồ sơ cũ và đăng ký vị trí phù hợp khác (nếu đợt đăng ký vẫn đang mở).`
+              : 'Bạn cần đăng ký vị trí thực tập và được doanh nghiệp duyệt tiếp nhận để nhận nhiệm vụ và nộp báo cáo.'
+          }
           action={
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => navigate('/sinhvien/tim-vi-tri-thuc-tap')}
+              onClick={() =>
+                navigate(
+                  application ? '/sinhvien/ho-so-dang-ky' : '/sinhvien/tim-vi-tri-thuc-tap'
+                )
+              }
             >
-              Tìm vị trí thực tập
+              {application ? 'Xem hồ sơ đăng ký' : 'Tìm vị trí thực tập'}
             </button>
           }
         />
@@ -213,6 +231,7 @@ export default function QuaTrinhThucTapPage() {
                     <h2 className="position-title">{task.title}</h2>
                     <p className="position-meta">
                       Deadline: <strong>{formatDateVN(task.deadline)}</strong>
+                      {task.positionTitle ? ` · Vị trí: ${task.positionTitle}` : ' · Áp dụng chung'}
                       {hasSubmitted &&
                         ` · Đã nộp lúc ${formatDateTimeVN(task.mySubmission.submittedAt)}`}
                     </p>

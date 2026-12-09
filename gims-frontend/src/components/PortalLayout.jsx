@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { applicationApi, positionApi } from '../api/gimsApi';
 import { ROLE_META, ROLES } from '../constants/roles';
 import { useAuth } from '../context/AuthContext';
+import NotificationBell from './NotificationBell';
 import {
   ActivityIcon,
   AwardIcon,
@@ -17,6 +18,7 @@ import {
   SearchIcon,
   StarIcon,
   UserIcon,
+  UserPlusIcon,
   UsersIcon,
 } from './Icons';
 
@@ -149,6 +151,11 @@ export default function PortalLayout() {
         label: 'Thống kê & Báo cáo',
         icon: <BarChartIcon />,
       },
+      {
+        to: '/giangvien/quan-ly-tai-khoan',
+        label: 'Tài khoản & Doanh nghiệp',
+        icon: <UserPlusIcon />,
+      },
     ],
   };
 
@@ -249,6 +256,7 @@ export default function PortalLayout() {
           </div>
 
           <div className="header-right">
+            <NotificationBell />
             <button
               type="button"
               className={`header-profile-btn ${

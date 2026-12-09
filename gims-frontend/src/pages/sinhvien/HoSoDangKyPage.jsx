@@ -7,7 +7,7 @@ import EmptyState from '../../components/EmptyState';
 import { FileTextIcon } from '../../components/Icons';
 import StatusBadge from '../../components/StatusBadge';
 import { useToast } from '../../context/ToastContext';
-import { formatDateVN } from '../../utils/helpers';
+import { formatDateVN, getSafeHttpUrl } from '../../utils/helpers';
 
 export default function HoSoDangKyPage() {
   const { showToast } = useToast();
@@ -245,6 +245,50 @@ export default function HoSoDangKyPage() {
                         {skill}
                       </span>
                     ))}
+                  </div>
+                </div>
+
+                <div className="detail-section">
+                  <div className="detail-section-title">Thông tin liên hệ doanh nghiệp</div>
+                  <div className="detail-meta-grid" style={{ marginTop: 0 }}>
+                    <div className="detail-meta-item">
+                      <span className="detail-meta-label">Địa chỉ đơn vị</span>
+                      <span className="detail-meta-value">
+                        {positionDetail.companyAddress || positionDetail.location || '—'}
+                      </span>
+                    </div>
+                    <div className="detail-meta-item">
+                      <span className="detail-meta-label">Người đại diện</span>
+                      <span className="detail-meta-value">
+                        {positionDetail.companyRepresentative || positionDetail.mentorName || '—'}
+                      </span>
+                    </div>
+                    <div className="detail-meta-item">
+                      <span className="detail-meta-label">Email tuyển dụng</span>
+                      <span className="detail-meta-value">
+                        {positionDetail.companyContactEmail || '—'}
+                      </span>
+                    </div>
+                    <div className="detail-meta-item">
+                      <span className="detail-meta-label">Số điện thoại</span>
+                      <span className="detail-meta-value">
+                        {positionDetail.companyPhone || '—'}
+                      </span>
+                    </div>
+                    {getSafeHttpUrl(positionDetail.companyWebsite) && (
+                      <div className="detail-meta-item">
+                        <span className="detail-meta-label">Trang web doanh nghiệp</span>
+                        <span className="detail-meta-value">
+                          <a
+                            href={getSafeHttpUrl(positionDetail.companyWebsite)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {positionDetail.companyWebsite}
+                          </a>
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

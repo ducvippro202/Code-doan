@@ -26,6 +26,7 @@ import ChamDiemPage from '../pages/giangvien/ChamDiemPage';
 import DanhSachSinhVienPage from '../pages/giangvien/DanhSachSinhVienPage';
 import DotDangKyPage from '../pages/giangvien/DotDangKyPage';
 import DuyetViTriTuyenDungPage from '../pages/giangvien/DuyetViTriTuyenDungPage';
+import QuanLyTaiKhoanPage from '../pages/giangvien/QuanLyTaiKhoanPage';
 import TheoDoiTienDoPage from '../pages/giangvien/TheoDoiTienDoPage';
 import ThongKeBaoCaoPage from '../pages/giangvien/ThongKeBaoCaoPage';
 
@@ -109,6 +110,7 @@ export default function AppRouter() {
         <Route path="theo-doi-tien-do" element={<TheoDoiTienDoPage />} />
         <Route path="cham-diem" element={<ChamDiemPage />} />
         <Route path="thong-ke-bao-cao" element={<ThongKeBaoCaoPage />} />
+        <Route path="quan-ly-tai-khoan" element={<QuanLyTaiKhoanPage />} />
         <Route path="ho-so-ca-nhan" element={<HoSoCaNhanPage />} />
       </Route>
 

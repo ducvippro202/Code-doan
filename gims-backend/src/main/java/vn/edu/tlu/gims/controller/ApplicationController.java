@@ -6,6 +6,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.tlu.gims.dto.application.ApplicationDto;
 import vn.edu.tlu.gims.dto.application.ApplicationRequest;
+import vn.edu.tlu.gims.dto.application.AssignLecturerRequest;
 import vn.edu.tlu.gims.dto.common.ApiResponse;
 import vn.edu.tlu.gims.security.GimsUserDetails;
 import vn.edu.tlu.gims.service.ApplicationService;
@@ -82,5 +83,15 @@ public class ApplicationController {
         int approvedCount = applicationService.approveAllPendingForCompany(principal.getId());
         return ApiResponse.ok("Đã duyệt " + approvedCount + " hồ sơ theo chỉ tiêu",
                 Map.of("approvedCount", approvedCount));
+    }
+
+    @PatchMapping("/{id}/lecturer")
+    @PreAuthorize("hasRole('GIANGVIEN')")
+    public ApiResponse<ApplicationDto> assignLecturer(
+            @PathVariable Long id,
+            @Valid @RequestBody AssignLecturerRequest request
+    ) {
+        return ApiResponse.ok("Đã phân công giảng viên hướng dẫn",
+                applicationService.assignLecturer(id, request.getLecturerId()));
     }
 }

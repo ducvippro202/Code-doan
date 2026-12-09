@@ -33,11 +33,13 @@ INSERT INTO users (id, username, password_hash, full_name, email, phone, role, a
 (11, 'hoangvanbinh',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Hoàng Văn Bình', 'binh.hv2051060201@e.tlu.edu.vn', '0985201201', 'SINHVIEN', TRUE),
 (12, 'vuthicuc',       '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Vũ Thị Cúc', 'cuc.vt2051060213@e.tlu.edu.vn', '0986213213', 'SINHVIEN', TRUE),
 (13, 'dangminhtuan',   '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Đặng Minh Tuấn', 'tuan.dm2051060225@e.tlu.edu.vn', '0987225225', 'SINHVIEN', TRUE),
-(14, 'ngothidieu',     '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Ngô Thị Diệu', 'dieu.nt2051060237@e.tlu.edu.vn', '0988237237', 'SINHVIEN', TRUE);
+(14, 'ngothidieu',     '$2a$10$hic76NVNabeLuNjGrcXAK.GhKcYATRMEDQt.dHvkwyGokrQPA9ane', 'Ngô Thị Diệu', 'dieu.nt2051060237@e.tlu.edu.vn', '0988237237', 'SINHVIEN', TRUE),
+(15, 'GV105',          '$2a$10$/p7Hh3VD8Ry8Ik2maZFsg.H0cgmw2dkCq/ojm18aB944zNiiBfG.2', 'ThS. Phạm Văn Cường', 'cuong.pv@tlu.edu.vn', '0912345105', 'GIANGVIEN', TRUE);
 
 -- 3. Giảng viên / Khoa
 INSERT INTO lecturers (id, user_id, lecturer_code, degree, department) VALUES
-(1, 1, 'GV102', 'TS.', 'Khoa Công trình – Trường Đại học Thủy Lợi');
+(1, 1, 'GV102', 'TS.', 'Khoa Công trình – Trường Đại học Thủy Lợi'),
+(2, 15, 'GV105', 'ThS.', 'Bộ môn Thủy công – Trường Đại học Thủy Lợi');
 
 -- 4. Doanh nghiệp liên kết
 INSERT INTO companies (id, user_id, name, short_name, address, website, contact_email, representative, approved) VALUES
@@ -51,21 +53,21 @@ INSERT INTO companies (id, user_id, name, short_name, address, website, contact_
 
 -- 5. Sinh viên
 INSERT INTO students (id, user_id, student_code, major_id, class_name, gpa, intern_status, avatar_letter, skills_text, bio) VALUES
-(1, 7,  '2051060123', 1, '64CTTL1', 3.30, 'IN_PROGRESS',     'A', 'AutoCAD, HEC-RAS, GIS', 'Mong muốn thực tập thiết kế công trình thủy lợi và mô phỏng thủy lực thực tế.'),
+(1, 7,  '2051060123', 1, '64CTTL1', 3.30, 'NOT_STARTED',     'A', 'AutoCAD, HEC-RAS, GIS', 'Mong muốn thực tập thiết kế công trình thủy lợi và mô phỏng thủy lực thực tế.'),
 (2, 8,  '2051060145', 1, '64CTTL1', 3.40, 'IN_PROGRESS',     'H', 'AutoCAD, HEC-RAS, Excel', 'Tập trung nâng cao kỹ năng tính toán thủy lực và đọc bản vẽ kỹ thuật.'),
 (3, 9,  '2051060167', 2, '64XDDD1', 3.10, 'IN_PROGRESS',     'Q', 'AutoCAD, Revit, MS Project', 'Hướng tới vị trí kỹ sư thiết kế kết cấu và quản lý hồ sơ thi công.'),
-(4, 10, '2051060189', 1, '64CTTL2', 2.90, 'NEEDS_ATTENTION', 'L', 'AutoCAD, Word, Excel', 'Rèn luyện kỹ năng lập hồ sơ thiết kế và báo cáo kỹ thuật tại doanh nghiệp.'),
-(5, 11, '2051060201', 3, '64DKT1',  3.20, 'IN_PROGRESS',     'B', 'PLAXIS, AutoCAD, GIS', 'Định hướng khảo sát địa chất công trình và xử lý nền móng.'),
-(6, 12, '2051060213', 1, '64CTTL2', 3.00, 'IN_PROGRESS',     'C', 'MS Project, Excel, AutoCAD', 'Mong muốn học hỏi quy trình quản lý tiến độ và nghiệm thu dự án.'),
-(7, 13, '2051060225', 4, '64QH1',   2.80, 'NOT_STARTED',     'T', 'ArcGIS, Excel, Phân tích số liệu', 'Tìm kiếm môi trường thực tập về quy hoạch lưu vực và tài nguyên nước.'),
-(8, 14, '2051060237', 5, '64MT1',   3.60, 'IN_PROGRESS',     'D', 'MIKE FLOOD, Phân tích mẫu nước, GIS', 'Quan tâm đến quan trắc môi trường nước và mô phỏng chất lượng nước.');
+(4, 10, '2051060189', 1, '64CTTL2', 2.90, 'NOT_STARTED',     'L', 'AutoCAD, Word, Excel', 'Rèn luyện kỹ năng lập hồ sơ thiết kế và báo cáo kỹ thuật tại doanh nghiệp.'),
+(5, 11, '2051060201', 3, '64DKT1',  3.20, 'COMPLETED',       'B', 'PLAXIS, AutoCAD, GIS', 'Định hướng khảo sát địa chất công trình và xử lý nền móng.'),
+(6, 12, '2051060213', 1, '64CTTL2', 3.00, 'COMPLETED',       'C', 'MS Project, Excel, AutoCAD', 'Mong muốn học hỏi quy trình quản lý tiến độ và nghiệm thu dự án.'),
+(7, 13, '2051060225', 4, '64QH1',   2.80, 'NEEDS_ATTENTION', 'T', 'ArcGIS, Excel, Phân tích số liệu', 'Tìm kiếm môi trường thực tập về quy hoạch lưu vực và tài nguyên nước.'),
+(8, 14, '2051060237', 5, '64MT1',   3.60, 'COMPLETED',       'D', 'MIKE FLOOD, Phân tích mẫu nước, GIS', 'Quan tâm đến quan trắc môi trường nước và mô phỏng chất lượng nước.');
 
 -- 6. Đợt đăng ký
 INSERT INTO internship_batches (id, name, short_name, reg_start, reg_end, intern_start, intern_end, status, note) VALUES
-(1, 'Đợt thực tập tốt nghiệp Học kỳ II, 2025–2026', 'HK II, 2025–2026', '2025-12-01', '2026-01-15', '2026-01-20', '2026-05-20', 'OPEN',
- 'Đăng ký từ 01/12/2025 đến hết 15/01/2026. Mỗi sinh viên chỉ được đăng ký một vị trí. Doanh nghiệp không phỏng vấn; sau khi hết hạn, Khoa và Doanh nghiệp duyệt danh sách.'),
-(2, 'Đợt thực tập tốt nghiệp Học kỳ I, 2025–2026', 'HK I, 2025–2026', '2025-08-01', '2025-08-31', '2025-09-08', '2026-01-05', 'COMPLETED',
- 'Đợt thực tập học kỳ I năm học 2025–2026 đã hoàn tất tổng kết.');
+(1, 'Đợt thực tập tốt nghiệp Học kỳ I, 2026–2027', 'HK I, 2026–2027', '2026-12-01', '2026-12-31', '2027-01-05', '2027-05-05', 'OPEN',
+ 'Đăng ký từ 01/12/2026 đến hết 31/12/2026. Mỗi sinh viên chỉ được đăng ký một vị trí. Sau khi hết hạn, hệ thống tự đóng đợt để doanh nghiệp duyệt danh sách.'),
+(2, 'Đợt thực tập tốt nghiệp Học kỳ II, 2025–2026', 'HK II, 2025–2026', '2025-12-01', '2026-01-15', '2026-01-20', '2026-05-20', 'COMPLETED',
+ 'Đợt thực tập học kỳ II năm học 2025–2026 đã hoàn tất tổng kết.');
 
 -- 7. Vị trí tuyển dụng (6 đã duyệt + 1 bản nháp DN + 1 chờ Khoa duyệt)
 INSERT INTO internship_positions
@@ -128,64 +130,76 @@ INSERT INTO internship_positions
 
 -- 8. Hồ sơ đăng ký thực tập
 INSERT INTO applications (id, student_id, position_id, batch_id, lecturer_id, status, registered_date) VALUES
-(1, 1, 1, 1, 1, 'PENDING',  '2025-12-02'),
-(2, 2, 1, 1, 1, 'PENDING',  '2025-12-03'),
-(3, 3, 1, 1, 1, 'PENDING',  '2025-12-04'),
-(4, 4, 1, 1, 1, 'PENDING',  '2025-12-06'),
-(5, 5, 4, 1, 1, 'APPROVED', '2025-12-02'),
-(6, 6, 2, 1, 1, 'APPROVED', '2025-12-05'),
-(7, 7, 4, 1, 1, 'APPROVED', '2025-12-07'),
-(8, 8, 6, 1, 1, 'APPROVED', '2025-12-01');
+(1, 1, 1, 1, 1, 'PENDING',  '2026-12-02'),
+(2, 2, 1, 1, 1, 'APPROVED', '2026-12-02'),
+(3, 3, 1, 1, 2, 'APPROVED', '2026-12-03'),
+(4, 4, 1, 1, 2, 'PENDING',  '2026-12-06'),
+(5, 5, 4, 1, 1, 'APPROVED', '2026-12-02'),
+(6, 6, 2, 1, 1, 'APPROVED', '2026-12-03'),
+(7, 7, 4, 1, 2, 'APPROVED', '2026-12-04'),
+(8, 8, 6, 1, 1, 'APPROVED', '2026-12-01');
 
 -- 9. Nhiệm vụ thực tập tại Viện KH Thủy lợi VN
 INSERT INTO tasks (id, company_id, batch_id, position_id, title, description, requirements_text, deadline, status) VALUES
 (1, 1, 1, 1, 'Báo cáo tuần 1 – Tìm hiểu tổng quan công trình',
  'Làm quen với công trình, quy trình làm việc của đơn vị và các hạng mục sinh viên sẽ tham gia.',
  'Giới thiệu tổng quan về Viện KH Thủy lợi VN\nMô tả thông số chính của công trình tham gia\nTrình bày kế hoạch thực tập theo tuần',
- '2026-01-22', 'CLOSED'),
+ '2026-12-05', 'CLOSED'),
 (2, 1, 1, 1, 'Bài tập thiết kế đập tràn – AutoCAD',
  'Vẽ mặt cắt và mặt bằng đập tràn theo số liệu thiết kế do doanh nghiệp cung cấp.',
  'Thể hiện đầy đủ mặt cắt ngang và mặt bằng đập tràn trên AutoCAD\nGhi chú kích thước và cao trình mực nước\nXuất file DWG kèm PDF',
- '2026-01-29', 'CLOSED'),
+ '2026-12-08', 'CLOSED'),
 (3, 1, 1, 1, 'Báo cáo tuần 2 – Quy trình kiểm tra chất lượng',
  'Tìm hiểu và trình bày quy trình kiểm tra chất lượng sản phẩm thiết kế tại đơn vị.',
  'Liệt kê các bước rà soát bản vẽ và thuyết minh\nPhân tích 2–3 lỗi kỹ thuật thường gặp\nĐề xuất checklist kiểm tra',
- '2026-02-05', 'OPEN'),
+ '2026-12-20', 'OPEN'),
 (4, 1, 1, 1, 'Bài thuyết trình – Đề xuất cải tiến quy trình',
  'Trình bày đề xuất cải tiến dựa trên quan sát trong hai tuần đầu thực tập.',
  'Chuẩn bị slide thuyết trình 8–10 trang\nNêu rõ vấn đề và giải pháp khả thi',
- '2026-02-12', 'UPCOMING'),
+ '2026-12-27', 'UPCOMING'),
 (5, 1, 1, 1, 'Báo cáo tổng kết thực tập (bản nháp)',
  'Bản nháp báo cáo tổng kết để giảng viên hướng dẫn góp ý trước khi hoàn thiện.',
  'Tổng hợp toàn bộ sản phẩm và kinh nghiệm thực tập\nTrình bày theo mẫu ĐH Thủy Lợi',
- '2026-02-28', 'UPCOMING');
+ '2027-01-10', 'UPCOMING');
 
--- 10. Bài nộp mẫu của sinh viên
+-- 10. Bài nộp mẫu của sinh viên (chỉ thuộc SV đã APPROVED)
 INSERT INTO submissions (id, task_id, student_id, file_name, file_path, student_note, company_feedback, status, submitted_at) VALUES
-(1, 1, 1, 'BaoCaoTuan1_NguyenVanAn.pdf', 'uploads/BaoCaoTuan1_NguyenVanAn.pdf',
+(1, 1, 2, 'BaoCaoTuan1_TranThiHuong.pdf', 'uploads/BaoCaoTuan1_TranThiHuong.pdf',
  'Em đã hoàn thành báo cáo tìm hiểu tổng quan công trình theo đúng đề cương.',
- 'Báo cáo rõ ràng, nắm tốt cấu trúc đơn vị và hạng mục được phân công.', 'REVIEWED', '2026-01-20 14:30:00'),
-(2, 2, 1, 'ThietKeDapTran_AutoCAD_2051060123.dwg', 'uploads/ThietKeDapTran_AutoCAD_2051060123.dwg',
- 'Em gửi kèm file DWG và kiểm tra lại cao trình theo số liệu hướng dẫn.',
- 'Bản vẽ đúng tỷ lệ, cần bổ sung thêm ghi chú lớp bảo vệ mái hạ lưu.', 'REVIEWED', '2026-01-28 16:15:00'),
-(3, 1, 2, 'BaoCaoTuan1_TranThiHuong.pdf', 'uploads/BaoCaoTuan1_TranThiHuong.pdf', 'Nộp báo cáo tuần 1.', NULL, 'SUBMITTED', '2026-01-21 10:00:00'),
-(4, 1, 3, 'BaoCaoTuan1_LeMinhQuan.pdf', 'uploads/BaoCaoTuan1_LeMinhQuan.pdf', 'Nộp báo cáo tuần 1.', NULL, 'SUBMITTED', '2026-01-21 11:00:00'),
-(5, 2, 3, 'DapTran_LeMinhQuan.dwg', 'uploads/DapTran_LeMinhQuan.dwg', 'Nộp bài AutoCAD.', NULL, 'SUBMITTED', '2026-01-28 09:30:00'),
-(6, 3, 3, 'BaoCaoTuan2_LeMinhQuan.pdf', 'uploads/BaoCaoTuan2_LeMinhQuan.pdf', 'Nộp báo cáo tuần 2.', NULL, 'SUBMITTED', '2026-02-03 15:00:00');
+ 'Báo cáo rõ ràng, nắm tốt cấu trúc đơn vị và hạng mục được phân công.', 'REVIEWED', '2026-12-04 14:30:00'),
+(2, 2, 2, 'ThietKeDapTran_TranThiHuong.dwg', 'uploads/ThietKeDapTran_TranThiHuong.dwg',
+ 'Em gửi kèm bản vẽ mặt cắt đập tràn AutoCAD.',
+ 'Bản vẽ đúng tỷ lệ, cần bổ sung thêm ghi chú lớp bảo vệ mái hạ lưu.', 'REVIEWED', '2026-12-07 16:15:00'),
+(3, 1, 3, 'BaoCaoTuan1_LeMinhQuan.pdf', 'uploads/BaoCaoTuan1_LeMinhQuan.pdf', 'Nộp báo cáo tuần 1.', NULL, 'SUBMITTED', '2026-12-04 11:00:00'),
+(4, 2, 3, 'DapTran_LeMinhQuan.dwg', 'uploads/DapTran_LeMinhQuan.dwg', 'Nộp bài AutoCAD.', NULL, 'SUBMITTED', '2026-12-07 09:30:00'),
+(5, 3, 3, 'BaoCaoTuan2_LeMinhQuan.pdf', 'uploads/BaoCaoTuan2_LeMinhQuan.pdf', 'Nộp báo cáo tuần 2.', NULL, 'SUBMITTED', '2026-12-08 15:00:00');
 
--- 11. Đánh giá & điểm số mẫu
+-- 11. Đánh giá & điểm số mẫu (chỉ thuộc SV đã APPROVED)
 INSERT INTO evaluations
-(id, student_id, batch_id, company_id, lecturer_id, score_attitude, score_technical, score_communication, score_creativity, score_deadline, company_score, company_comment, lecturer_score, final_score, rank_label) VALUES
-(1, 1, 1, 1, 1, 9.0, 8.0, 8.5, 8.0, 9.0, 8.50,
- 'Sinh viên có thái độ học tập tốt, chịu khó học hỏi và hoàn thành công việc được giao đúng hạn. Cần cải thiện thêm về kỹ năng làm việc nhóm và khả năng trình bày kết quả.',
- NULL, NULL, NULL),
-(2, 2, 1, 1, 1, 8.0, 8.0, 8.0, 7.0, 8.0, 7.80,
- 'Nắm bắt công việc nhanh, tích cực trao đổi cùng nhóm kỹ sư.', NULL, NULL, NULL),
-(3, 3, 1, 1, 1, 9.0, 9.0, 9.0, 9.0, 9.0, 9.00,
- 'Kỹ năng AutoCAD tốt, chủ động đề xuất giải pháp thiết kế hợp lý.', NULL, NULL, NULL),
-(4, 5, 1, 4, 1, NULL, NULL, NULL, NULL, NULL, 8.20,
- 'Chịu khó tìm tòi, hoàn thành tốt các hạng mục quy hoạch.', 8.50, 8.38, 'Giỏi'),
-(5, 6, 1, 2, 1, NULL, NULL, NULL, NULL, NULL, 7.50,
- 'Cẩn thận trong lập hồ sơ dự án, cần chủ động hơn khi họp nhóm.', 8.00, 7.80, 'Khá'),
-(6, 8, 1, 6, 1, NULL, NULL, NULL, NULL, NULL, 9.20,
- 'Xuất sắc cả về chuyên môn lẫn tác phong làm việc.', 9.00, 9.08, 'Xuất sắc');
+(id, student_id, batch_id, company_id, lecturer_id, score_attitude, score_technical, score_communication, score_creativity, score_deadline, company_score, company_comment, lecturer_score, lecturer_comment, final_score, rank_label) VALUES
+(1, 2, 1, 1, 1, 8.0, 8.0, 8.0, 7.0, 8.0, 7.80,
+ 'Nắm bắt công việc nhanh, tích cực trao đổi cùng nhóm kỹ sư.', NULL, NULL, NULL, NULL),
+(2, 3, 1, 1, 2, 9.0, 9.0, 9.0, 9.0, 9.0, 9.00,
+ 'Kỹ năng AutoCAD tốt, chủ động đề xuất giải pháp thiết kế hợp lý.', NULL, NULL, NULL, NULL),
+(3, 5, 1, 4, 1, NULL, NULL, NULL, NULL, NULL, 8.20,
+ 'Chịu khó tìm tòi, hoàn thành tốt các hạng mục quy hoạch.', 8.50,
+ 'Báo cáo tổng kết trình bày khoa học, bảo vệ rõ ràng trước hội đồng.', 8.38, 'Giỏi'),
+(4, 6, 1, 2, 1, NULL, NULL, NULL, NULL, NULL, 7.50,
+ 'Cẩn thận trong lập hồ sơ dự án, cần chủ động hơn khi họp nhóm.', 8.00,
+ 'Hoàn thành đầy đủ tiến độ và minh chứng hồ sơ thực tập.', 7.80, 'Khá'),
+(5, 8, 1, 6, 1, NULL, NULL, NULL, NULL, NULL, 9.20,
+ 'Xuất sắc cả về chuyên môn lẫn tác phong làm việc.', 9.00,
+ 'Phân tích số liệu quan trắc tốt, đề xuất giải pháp có tính ứng dụng cao.', 9.08, 'Xuất sắc');
+
+-- 12. Thông báo mẫu
+INSERT INTO notifications (id, user_id, title, message, type, is_read) VALUES
+(1, 8, 'Doanh nghiệp đã duyệt hồ sơ thực tập',
+ 'Viện Khoa học Thủy lợi Việt Nam đã tiếp nhận bạn vào vị trí Kỹ sư Thiết kế Thủy lợi.', 'APPROVAL', FALSE),
+(2, 8, 'Doanh nghiệp đã cập nhật điểm đánh giá',
+ 'Viện KH Thủy lợi VN đã chấm điểm quá trình thực tập của bạn: 7.80/10.', 'EVALUATION', FALSE),
+(3, 7, 'Hồ sơ đăng ký đang chờ duyệt',
+ 'Hồ sơ đăng ký vị trí Kỹ sư Thiết kế Thủy lợi của bạn đang chờ duyệt sau khi đóng đợt.', 'SYSTEM', FALSE),
+(4, 2, 'Có 2 hồ sơ đăng ký đang chờ duyệt',
+ 'Nguyễn Văn An và Phạm Ngọc Lan đã đăng ký vị trí Kỹ sư Thiết kế Thủy lợi.', 'APPROVAL', FALSE),
+(5, 1, 'Có vị trí tuyển dụng mới chờ Khoa duyệt',
+ 'Công ty CP Xây dựng Thủy lợi 4 vừa gửi duyệt vị trí Thực tập sinh Giám sát Thi công Kênh mương.', 'APPROVAL', FALSE);

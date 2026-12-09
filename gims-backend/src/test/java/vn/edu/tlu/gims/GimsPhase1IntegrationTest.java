@@ -2,6 +2,7 @@ package vn.edu.tlu.gims;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -12,8 +13,28 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.tlu.gims.entity.Company;
+import vn.edu.tlu.gims.entity.InternshipBatch;
+import vn.edu.tlu.gims.entity.InternshipPosition;
+import vn.edu.tlu.gims.entity.Major;
+import vn.edu.tlu.gims.entity.Task;
+import vn.edu.tlu.gims.entity.enums.BatchStatus;
+import vn.edu.tlu.gims.entity.enums.PositionStatus;
+import vn.edu.tlu.gims.repository.CompanyRepository;
+import vn.edu.tlu.gims.repository.InternshipBatchRepository;
+import vn.edu.tlu.gims.repository.InternshipPositionRepository;
+import vn.edu.tlu.gims.repository.MajorRepository;
+import vn.edu.tlu.gims.repository.TaskRepository;
+import vn.edu.tlu.gims.service.BatchSchedulerService;
+import vn.edu.tlu.gims.service.DeadlineReminderScheduler;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -28,6 +49,27 @@ class GimsPhase1IntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private InternshipBatchRepository batchRepository;
+
+    @Autowired
+    private InternshipPositionRepository positionRepository;
+
+    @Autowired
+    private CompanyRepository companyRepository;
+
+    @Autowired
+    private MajorRepository majorRepository;
+
+    @Autowired
+    private BatchSchedulerService batchSchedulerService;
+
+    @Autowired
+    private TaskRepository taskRepository;
+
+    @Autowired
+    private DeadlineReminderScheduler deadlineReminderScheduler;
 
     private String loginAndGetToken(String username, String password, String role) throws Exception {
         String body = """
@@ -193,45 +235,49 @@ class GimsPhase1IntegrationTest {
 
     @Test
     void testTasksSubmissionsAndEvaluationsWorkflow() throws Exception {
-        String svToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        // Trần Thị Hương (studentId=2) đã APPROVED tại Viện KH Thủy lợi VN
+        String svToken = loginAndGetToken("tranthihuong", "sinhvien123", "SINHVIEN");
         String dnToken = loginAndGetToken("vienkhthuyloi", "123456", "DOANHNGHIEP");
         String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
 
-        // 1. Doanh nghiệp tạo nhiệm vụ mới
+        // 1. Doanh nghiệp tạo nhiệm vụ mới gắn vị trí 1
         String taskBody = """
                 {
                   "title": "Báo cáo tuần 3 – Tính toán thủy lực",
+                  "positionId": 1,
                   "description": "Chạy mô hình HEC-RAS",
                   "requirements": ["Nộp file PDF", "Đủ biểu đồ mực nước"],
-                  "deadline": "2026-12-30",
+                  "deadline": "%s",
                   "status": "OPEN"
                 }
-                """;
+                """.formatted(LocalDate.now().plusDays(10));
         MvcResult taskRes = mockMvc.perform(post("/api/tasks")
                         .header("Authorization", "Bearer " + dnToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(taskBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("OPEN"))
+                .andExpect(jsonPath("$.data.positionId").value(1))
+                .andExpect(jsonPath("$.data.totalAssigned").value(2))
                 .andReturn();
 
         Long taskId = objectMapper.readTree(taskRes.getResponse().getContentAsString())
                 .path("data").path("id").asLong();
 
-        // 2. Sinh viên xem danh sách nhiệm vụ và nộp báo cáo multipart
+        // 2. Sinh viên đã APPROVED xem danh sách nhiệm vụ và nộp báo cáo multipart
         mockMvc.perform(get("/api/tasks/my").header("Authorization", "Bearer " + svToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()", greaterThanOrEqualTo(6)));
 
         MockMultipartFile file = new MockMultipartFile(
-                "file", "BaoCaoTuan3_NguyenVanAn.pdf", "application/pdf", "Noi dung bao cao PDF".getBytes()
+                "file", "BaoCaoTuan3_TranThiHuong.pdf", "application/pdf", "Noi dung bao cao PDF".getBytes()
         );
         MvcResult subRes = mockMvc.perform(multipart("/api/submissions/task/" + taskId)
                         .file(file)
                         .param("studentNote", "Em nộp báo cáo tuần 3 đúng hạn")
                         .header("Authorization", "Bearer " + svToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.fileName").value("BaoCaoTuan3_NguyenVanAn.pdf"))
+                .andExpect(jsonPath("$.data.fileName").value("BaoCaoTuan3_TranThiHuong.pdf"))
                 .andReturn();
 
         Long submissionId = objectMapper.readTree(subRes.getResponse().getContentAsString())
@@ -245,7 +291,7 @@ class GimsPhase1IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("REVIEWED"));
 
-        // 4. Doanh nghiệp chấm điểm 5 tiêu chí (TB = 8.50) cho Nguyễn Văn An (studentId=1)
+        // 4. Doanh nghiệp chấm điểm 5 tiêu chí (TB = 8.50) cho Trần Thị Hương (studentId=2)
         String dnEvalBody = """
                 {
                   "scoreAttitude": 9.0,
@@ -256,27 +302,34 @@ class GimsPhase1IntegrationTest {
                   "companyComment": "Thực tập tốt"
                 }
                 """;
-        mockMvc.perform(put("/api/evaluations/company/1")
+        mockMvc.perform(put("/api/evaluations/company/2")
                         .header("Authorization", "Bearer " + dnToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(dnEvalBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.companyScore").value(8.5));
 
-        // 5. Giảng viên chấm điểm 9.0 -> Tổng kết = 0.4 * 8.5 + 0.6 * 9.0 = 8.80 (Giỏi)
-        mockMvc.perform(put("/api/evaluations/faculty/1")
+        // 5. Giảng viên chấm điểm 9.0 + nhận xét -> Tổng kết = 8.80 (Giỏi) và tự chuyển COMPLETED
+        mockMvc.perform(put("/api/evaluations/faculty/2")
                         .header("Authorization", "Bearer " + gvToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lecturerScore\":9.0,\"lecturerComment\":\"Báo cáo tốt\"}"))
+                        .content("{\"lecturerScore\":9.0,\"lecturerComment\":\"Báo cáo rõ ràng, bảo vệ tự tin\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.finalScore").value(8.8))
-                .andExpect(jsonPath("$.data.rankLabel").value("Giỏi"));
+                .andExpect(jsonPath("$.data.rankLabel").value("Giỏi"))
+                .andExpect(jsonPath("$.data.lecturerComment").value("Báo cáo rõ ràng, bảo vệ tự tin"));
 
-        // 6. Sinh viên xem lại kết quả đánh giá của mình
+        // Kiểm chứng trạng thái sinh viên đã tự chuyển sang COMPLETED sau khi đủ điểm tổng kết
+        mockMvc.perform(get("/api/students").header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.studentCode=='2051060145')].internStatus", contains("COMPLETED")));
+
+        // 6. Sinh viên xem lại kết quả đánh giá (bao gồm cả nhận xét GV)
         mockMvc.perform(get("/api/evaluations/my").header("Authorization", "Bearer " + svToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.companyScore").value(8.5))
                 .andExpect(jsonPath("$.data.lecturerScore").value(9.0))
+                .andExpect(jsonPath("$.data.lecturerComment").value("Báo cáo rõ ràng, bảo vệ tự tin"))
                 .andExpect(jsonPath("$.data.finalScore").value(8.8))
                 .andExpect(jsonPath("$.data.rankLabel").value("Giỏi"));
     }
@@ -329,7 +382,57 @@ class GimsPhase1IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.representative").value("TS. Nguyễn Hoàng Long"))
                 .andExpect(jsonPath("$.data.website").value("https://vawr.org.vn"))
-                .andExpect(jsonPath("$.data.activePositionsCount", greaterThanOrEqualTo(1)));
+                .andExpect(jsonPath("$.data.activePositionsCount").value(1))
+                .andExpect(jsonPath("$.data.currentInternsCount").value(2));
+
+        // Kiểm chứng Profile liên thông giữa các vai trò:
+        // - Doanh nghiệp thấy phone, skills, bio vừa cập nhật của SV trên trang Duyệt ĐK
+        mockMvc.perform(get("/api/applications/company").header("Authorization", "Bearer " + dnToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].studentPhone").value("0911222333"))
+                .andExpect(jsonPath("$.data[0].studentBio").value("Thực tập kỹ sư thủy lợi."))
+                .andExpect(jsonPath("$.data[0].studentSkills", hasItems("AutoCAD", "HEC-RAS", "Python")));
+
+        // - Danh sách SV thực tập tại DN chỉ gồm 2 SV đã APPROVED (Trần Thị Hương, Lê Minh Quân) kèm phone/skills/bio
+        mockMvc.perform(get("/api/companies/me/interns").header("Authorization", "Bearer " + dnToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(2)))
+                .andExpect(jsonPath("$.data[0].studentCode").value("2051060145"))
+                .andExpect(jsonPath("$.data[0].phone").value("0982145145"))
+                .andExpect(jsonPath("$.data[0].skills", hasItems("AutoCAD", "HEC-RAS", "Excel")));
+
+        // - Giảng viên thấy phone, skills, bio của SV trong danh sách sinh viên
+        mockMvc.perform(get("/api/students").header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].phone").value("0911222333"))
+                .andExpect(jsonPath("$.data[0].bio").value("Thực tập kỹ sư thủy lợi."));
+
+        // - Sinh viên thấy website, phone, contactEmail, address, representative của DN trên vị trí tuyển dụng
+        mockMvc.perform(get("/api/positions/approved").header("Authorization", "Bearer " + svToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].companyWebsite").value("https://vawr.org.vn"))
+                .andExpect(jsonPath("$.data[0].companyPhone").value("02438522299"))
+                .andExpect(jsonPath("$.data[0].companyContactEmail").value("tuyendung@vawr.org.vn"))
+                .andExpect(jsonPath("$.data[0].companyRepresentative").value("TS. Nguyễn Hoàng Long"));
+
+        // - Doanh nghiệp xóa trắng contactEmail -> đồng bộ null cả contactEmail lẫn users.email
+        mockMvc.perform(put("/api/profile/me")
+                        .header("Authorization", "Bearer " + dnToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "companyName": "Viện Khoa học Thủy lợi Việt Nam",
+                                  "companyShortName": "Viện KH Thủy lợi VN",
+                                  "representative": "TS. Nguyễn Hoàng Long",
+                                  "contactEmail": "",
+                                  "phone": "02438522299",
+                                  "address": "171 Tây Sơn, Đống Đa, Hà Nội",
+                                  "website": "vawr.org.vn"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.contactEmail").value(nullValue()))
+                .andExpect(jsonPath("$.data.email").value(nullValue()));
 
         // 3. Giảng viên xem và cập nhật thông tin liên hệ
         mockMvc.perform(put("/api/profile/me")
@@ -361,5 +464,680 @@ class GimsPhase1IntegrationTest {
                 .andExpect(jsonPath("$.success").value(true));
 
         loginAndGetToken("nguyenvanan", "sinhvien456", "SINHVIEN");
+    }
+
+    @Test
+    void testFacultyAccountManagementWorkflow() throws Exception {
+        String svToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        String dnToken = loginAndGetToken("vienkhthuyloi", "123456", "DOANHNGHIEP");
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+
+        // 1. Sinh viên và Doanh nghiệp không có quyền truy cập /api/accounts -> 403
+        mockMvc.perform(get("/api/accounts").header("Authorization", "Bearer " + svToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/accounts").header("Authorization", "Bearer " + dnToken))
+                .andExpect(status().isForbidden());
+
+        // 2. Khoa tạo tài khoản Sinh viên mới
+        String createStudentBody = """
+                {
+                  "fullName": "Nguyễn Minh Khoa",
+                  "username": "nguyenminhkhoa",
+                  "password": "",
+                  "studentCode": "2051060999",
+                  "majorId": 1,
+                  "className": "64CTTL3",
+                  "gpa": 3.45,
+                  "email": "khoa.nm@e.tlu.edu.vn",
+                  "phone": "0919888777"
+                }
+                """;
+        MvcResult newSvRes = mockMvc.perform(post("/api/accounts/students")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createStudentBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("nguyenminhkhoa"))
+                .andExpect(jsonPath("$.data.role").value("SINHVIEN"))
+                .andExpect(jsonPath("$.data.studentCode").value("2051060999"))
+                .andExpect(jsonPath("$.data.active").value(true))
+                .andReturn();
+
+        Long newSvUserId = objectMapper.readTree(newSvRes.getResponse().getContentAsString())
+                .path("data").path("userId").asLong();
+
+        // 3. Sinh viên mới đăng nhập ngay được bằng mật khẩu mặc định sinhvien123
+        loginAndGetToken("nguyenminhkhoa", "sinhvien123", "SINHVIEN");
+
+        // 4. Chặn tạo trùng username hoặc trùng MSSV -> 400
+        mockMvc.perform(post("/api/accounts/students")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createStudentBody))
+                .andExpect(status().isBadRequest());
+
+        // 5. Khoa tạo tài khoản Doanh nghiệp mới
+        String createCompanyBody = """
+                {
+                  "companyName": "Công ty Tư vấn Thủy lực Hà Nội",
+                  "companyShortName": "Tư vấn TL Hà Nội",
+                  "username": "tuvantlhanoi",
+                  "representative": "ThS. Lê Quốc Việt",
+                  "contactEmail": "hr@tuvantl.vn",
+                  "phone": "02439998888",
+                  "address": "Cầu Giấy, Hà Nội",
+                  "website": "tuvantl.vn"
+                }
+                """;
+        mockMvc.perform(post("/api/accounts/companies")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createCompanyBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("tuvantlhanoi"))
+                .andExpect(jsonPath("$.data.role").value("DOANHNGHIEP"))
+                .andExpect(jsonPath("$.data.website").value("https://tuvantl.vn"));
+
+        // Doanh nghiệp mới đăng nhập ngay được bằng mật khẩu mặc định 123456
+        loginAndGetToken("tuvantlhanoi", "123456", "DOANHNGHIEP");
+
+        // 6. Khoa khóa tài khoản SV mới -> đăng nhập bị 403 Forbidden
+        mockMvc.perform(patch("/api/accounts/" + newSvUserId + "/toggle-active")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(false));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"nguyenminhkhoa\",\"password\":\"sinhvien123\",\"role\":\"SINHVIEN\"}"))
+                .andExpect(status().isForbidden());
+
+        // 7. Mở khóa lại và đặt lại mật khẩu -> đăng nhập lại thành công
+        mockMvc.perform(patch("/api/accounts/" + newSvUserId + "/toggle-active")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(true));
+
+        mockMvc.perform(post("/api/accounts/" + newSvUserId + "/reset-password")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.defaultPassword").value("sinhvien123"));
+
+        loginAndGetToken("nguyenminhkhoa", "sinhvien123", "SINHVIEN");
+    }
+
+    @Test
+    void testPendingStudentsBlockedFromTasksSubmissionsAndScoring() throws Exception {
+        // Nguyễn Văn An (studentId=1) đang ở trạng thái PENDING
+        String svPendingToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        String dnToken = loginAndGetToken("vienkhthuyloi", "123456", "DOANHNGHIEP");
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+
+        // 1. SV PENDING không nhìn thấy nhiệm vụ thực tập
+        mockMvc.perform(get("/api/tasks/my").header("Authorization", "Bearer " + svPendingToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        // 2. SV PENDING cố nộp bài trực tiếp -> 403 Forbidden
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "HackSubmit.pdf", "application/pdf", "noi dung".getBytes()
+        );
+        mockMvc.perform(multipart("/api/submissions/task/3")
+                        .file(file)
+                        .header("Authorization", "Bearer " + svPendingToken))
+                .andExpect(status().isForbidden());
+
+        // 3. Danh sách SV thực tập và bảng đánh giá DN chỉ chứa 2 SV APPROVED (không có SV PENDING)
+        mockMvc.perform(get("/api/companies/me/interns").header("Authorization", "Bearer " + dnToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(2)))
+                .andExpect(jsonPath("$.data[*].studentCode", not(hasItem("2051060123"))));
+
+        mockMvc.perform(get("/api/evaluations/company").header("Authorization", "Bearer " + dnToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(2)))
+                .andExpect(jsonPath("$.data[*].studentCode", not(hasItem("2051060123"))));
+
+        // 4. DN chấm điểm SV PENDING -> 403; GV chấm điểm SV PENDING -> 400
+        String evalJson = """
+                {
+                  "scoreAttitude": 8.0,
+                  "scoreTechnical": 8.0,
+                  "scoreCommunication": 8.0,
+                  "scoreCreativity": 8.0,
+                  "scoreDeadline": 8.0,
+                  "companyComment": "Chấm thử SV chưa duyệt"
+                }
+                """;
+        mockMvc.perform(put("/api/evaluations/company/1")
+                        .header("Authorization", "Bearer " + dnToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(evalJson))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/evaluations/faculty/1")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lecturerScore\":8.0,\"lecturerComment\":\"Thử chấm\"}"))
+                .andExpect(status().isBadRequest());
+
+        // 5. Không gắn cứng totalTasks = 5: SV PENDING có totalTasks=0, submittedTasks=0, progressPercent=0
+        mockMvc.perform(get("/api/students").header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.studentCode=='2051060123')].totalTasks", contains(0)))
+                .andExpect(jsonPath("$.data[?(@.studentCode=='2051060123')].submittedTasks", contains(0)))
+                .andExpect(jsonPath("$.data[?(@.studentCode=='2051060123')].progressPercent", contains(0)));
+    }
+
+    @Test
+    void testMultiBatchIsolationAndBatchDateConstraints() throws Exception {
+        String svToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+
+        // 1. Tạo 1 vị trí APPROVED thuộc đợt cũ (batchId=2) -> KHÔNG được rò sang danh sách mặc định đợt hiện hành
+        InternshipBatch oldBatch = batchRepository.findById(2L).orElseThrow();
+        Company company = companyRepository.findById(1L).orElseThrow();
+        Major major = majorRepository.findById(1L).orElseThrow();
+
+        InternshipPosition oldPos = new InternshipPosition();
+        oldPos.setCompany(company);
+        oldPos.setBatch(oldBatch);
+        oldPos.setMajor(major);
+        oldPos.setTitle("Vị trí Đợt Cũ Không Được Rò Rỉ");
+        oldPos.setFieldName("Thiết kế thủy lợi");
+        oldPos.setLocation("Hà Nội");
+        oldPos.setDuration("3 tháng");
+        oldPos.setPeriodText("20/01/2026 – 20/04/2026");
+        oldPos.setQuota(3);
+        oldPos.setStatus(PositionStatus.APPROVED);
+        oldPos.setSubmittedDate(LocalDate.of(2025, 11, 1));
+        positionRepository.save(oldPos);
+
+        // Mặc định (đợt hiện hành batch 1) không thấy vị trí đợt cũ
+        mockMvc.perform(get("/api/positions/approved")
+                        .header("Authorization", "Bearer " + svToken)
+                        .param("keyword", "Không Được Rò Rỉ"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        // Truyền tường minh batchId=2 (khi Khoa xem đợt cũ trên DotDangKyPage) -> thấy đúng vị trí đợt 2
+        mockMvc.perform(get("/api/positions/approved")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .param("batchId", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].title").value("Vị trí Đợt Cũ Không Được Rò Rỉ"));
+
+        // 2. Chặn tạo đợt khi internStart < regEnd -> 400
+        String badDateBatch = """
+                {
+                  "name": "Đợt sai mốc ngày",
+                  "shortName": "HK Test",
+                  "regStart": "2027-01-01",
+                  "regEnd": "2027-01-20",
+                  "internStart": "2027-01-10",
+                  "internEnd": "2027-05-01",
+                  "status": "CLOSED"
+                }
+                """;
+        mockMvc.perform(post("/api/batches")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(badDateBatch))
+                .andExpect(status().isBadRequest());
+
+        // 3. Chặn mở 2 đợt OPEN song song -> 400
+        String secondOpenBatch = """
+                {
+                  "name": "Đợt mở song song",
+                  "shortName": "HK Parallel",
+                  "regStart": "2027-01-01",
+                  "regEnd": "2027-01-20",
+                  "internStart": "2027-01-25",
+                  "internEnd": "2027-05-25",
+                  "status": "OPEN"
+                }
+                """;
+        mockMvc.perform(post("/api/batches")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(secondOpenBatch))
+                .andExpect(status().isBadRequest());
+
+        // 4. Tạo đợt mới hợp lệ ở trạng thái CLOSED -> 200 OK
+        String validClosedBatch = """
+                {
+                  "name": "Đợt dự kiến HK II 2026-2027",
+                  "shortName": "HK II, 2026–2027",
+                  "regStart": "2027-02-01",
+                  "regEnd": "2027-02-20",
+                  "internStart": "2027-02-25",
+                  "internEnd": "2027-06-25",
+                  "status": "CLOSED"
+                }
+                """;
+        mockMvc.perform(post("/api/batches")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validClosedBatch))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CLOSED"));
+    }
+
+    @Test
+    void testExpiredRegistrationDeadlineAndSchedulerAutoClose() throws Exception {
+        String svToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+
+        // SV hủy đăng ký cũ trước khi hết hạn để chuẩn bị thử đăng ký lúc quá hạn
+        mockMvc.perform(delete("/api/applications/my").header("Authorization", "Bearer " + svToken))
+                .andExpect(status().isOk());
+
+        // Đẩy hạn đăng ký của đợt 1 về hôm qua trong khi status vẫn đang OPEN
+        InternshipBatch activeBatch = batchRepository.findById(1L).orElseThrow();
+        activeBatch.setRegStart(LocalDate.now().minusDays(10));
+        activeBatch.setRegEnd(LocalDate.now().minusDays(1));
+        batchRepository.saveAndFlush(activeBatch);
+
+        // 1. SV đăng ký khi đã quá regEnd dù batch vẫn OPEN -> 400 Bad Request
+        mockMvc.perform(post("/api/applications")
+                        .header("Authorization", "Bearer " + svToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"positionId\":1}"))
+                .andExpect(status().isBadRequest());
+
+        // 2. Gọi scheduler tự đóng đợt hết hạn -> đóng đúng 1 đợt sang CLOSED
+        int closedCount = batchSchedulerService.autoCloseExpiredBatches();
+        assertEquals(1, closedCount);
+        assertEquals(BatchStatus.CLOSED, batchRepository.findById(1L).orElseThrow().getStatus());
+
+        // 3. Thử mở lại đợt đã quá hạn mà chưa gia hạn regEnd -> 400 Bad Request
+        mockMvc.perform(patch("/api/batches/1/toggle-status")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testPositionReApprovalBypassTaskDeleteInternStatusAndLecturerAssignment() throws Exception {
+        String svToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        String dnToken = loginAndGetToken("vienkhthuyloi", "123456", "DOANHNGHIEP");
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+
+        // 1. Chặn lách duyệt lại: DN sửa vị trí APPROVED (id=1) rồi Lưu nháp -> rớt về DRAFT & ẩn khỏi SV
+        String editPosDraft = """
+                {
+                  "title": "Kỹ sư Thiết kế Thủy lợi (Đã sửa)",
+                  "majorId": 1,
+                  "fieldName": "Thiết kế thủy lợi",
+                  "location": "Hà Nội",
+                  "duration": "4 tháng",
+                  "mentorName": "ThS. Nguyễn Hoàng Long",
+                  "quota": 5,
+                  "skills": ["AutoCAD"],
+                  "description": "Sửa nội dung không xin duyệt lại",
+                  "responsibilities": ["Vẽ bản vẽ"],
+                  "requirements": ["SV năm cuối"],
+                  "submitForApproval": false
+                }
+                """;
+        mockMvc.perform(put("/api/positions/1")
+                        .header("Authorization", "Bearer " + dnToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(editPosDraft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DRAFT"));
+
+        mockMvc.perform(get("/api/positions/approved").header("Authorization", "Bearer " + svToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id", not(hasItem(1))));
+
+        // 2. Xóa nhiệm vụ: xóa nhiệm vụ chưa có bài nộp -> 200; xóa nhiệm vụ id=1 đã có bài nộp -> 400
+        String newTaskJson = """
+                {
+                  "title": "Nhiệm vụ tạm để kiểm thử xóa",
+                  "positionId": 1,
+                  "deadline": "%s",
+                  "status": "OPEN"
+                }
+                """.formatted(LocalDate.now().plusDays(7));
+        MvcResult createdTask = mockMvc.perform(post("/api/tasks")
+                        .header("Authorization", "Bearer " + dnToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(newTaskJson))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long tempTaskId = objectMapper.readTree(createdTask.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        mockMvc.perform(delete("/api/tasks/" + tempTaskId).header("Authorization", "Bearer " + dnToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/tasks/1").header("Authorization", "Bearer " + dnToken))
+                .andExpect(status().isBadRequest());
+
+        // 3. Đổi trạng thái NEEDS_ATTENTION cho SV (Khoa & DN đối với SV APPROVED, chặn DN sửa SV PENDING)
+        mockMvc.perform(patch("/api/students/2/intern-status")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"internStatus\":\"NEEDS_ATTENTION\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.internStatus").value("NEEDS_ATTENTION"));
+
+        mockMvc.perform(patch("/api/students/2/intern-status")
+                        .header("Authorization", "Bearer " + dnToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"internStatus\":\"IN_PROGRESS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.internStatus").value("IN_PROGRESS"));
+
+        mockMvc.perform(patch("/api/students/1/intern-status")
+                        .header("Authorization", "Bearer " + dnToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"internStatus\":\"NEEDS_ATTENTION\"}"))
+                .andExpect(status().isForbidden());
+
+        // 4. Lấy danh sách giảng viên (2 GV: GV102 & GV105) và phân công lại GVHD cho hồ sơ 2 (Trần Thị Hương)
+        mockMvc.perform(get("/api/students/lecturers").header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(2)));
+
+        mockMvc.perform(patch("/api/applications/2/lecturer")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lecturerId\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.lecturerId").value(2))
+                .andExpect(jsonPath("$.data.lecturerName").value("ThS. Phạm Văn Cường"));
+
+        mockMvc.perform(get("/api/students").header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.studentCode=='2051060145')].lecturerName", contains("ThS. Phạm Văn Cường")));
+    }
+
+    @Test
+    void testNotificationsFeedIdorAndDeadlineReminderScheduler() throws Exception {
+        String svHuongToken = loginAndGetToken("tranthihuong", "sinhvien123", "SINHVIEN");
+        String svAnToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        String dnToken = loginAndGetToken("vienkhthuyloi", "123456", "DOANHNGHIEP");
+
+        // 1. Lấy danh sách thông báo mẫu của Trần Thị Hương (ít nhất 2 tin chưa đọc)
+        MvcResult feedRes = mockMvc.perform(get("/api/notifications/my")
+                        .header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount", greaterThanOrEqualTo(2)))
+                .andExpect(jsonPath("$.data.items.length()", greaterThanOrEqualTo(2)))
+                .andReturn();
+
+        JsonNode feedData = objectMapper.readTree(feedRes.getResponse().getContentAsString()).path("data");
+        long initialUnread = feedData.path("unreadCount").asLong();
+        long firstNotifId = feedData.path("items").get(0).path("id").asLong();
+
+        // 2. Chặn IDOR: sinh viên khác không được đánh dấu đã đọc thông báo của Trần Thị Hương -> 403
+        mockMvc.perform(patch("/api/notifications/" + firstNotifId + "/read")
+                        .header("Authorization", "Bearer " + svAnToken))
+                .andExpect(status().isForbidden());
+
+        // 3. Chính chủ đánh dấu đã đọc 1 tin -> unreadCount giảm 1, sau đó read-all -> 0
+        mockMvc.perform(patch("/api/notifications/" + firstNotifId + "/read")
+                        .header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.read").value(true));
+
+        mockMvc.perform(get("/api/notifications/my").header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(initialUnread - 1));
+
+        mockMvc.perform(patch("/api/notifications/read-all").header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/notifications/my").header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(0));
+
+        // 4. DN tạo nhiệm vụ mới -> tự phát sinh thông báo tới SV APPROVED (Trần Thị Hương)
+        String newTaskJson = """
+                {
+                  "title": "Nhiệm vụ kiểm thử thông báo tự động",
+                  "positionId": 1,
+                  "deadline": "%s",
+                  "status": "OPEN"
+                }
+                """.formatted(LocalDate.now().plusDays(1));
+        mockMvc.perform(post("/api/tasks")
+                        .header("Authorization", "Bearer " + dnToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(newTaskJson))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/notifications/my").header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(1));
+
+        // 5. Đặt deadline nhiệm vụ 3 về ngày mai -> scheduler gửi thông báo nhắc hạn không trùng lặp
+        Task t3 = taskRepository.findById(3L).orElseThrow();
+        t3.setDeadline(LocalDate.now().plusDays(1));
+        taskRepository.saveAndFlush(t3);
+
+        int sentFirst = deadlineReminderScheduler.sendUpcomingDeadlineReminders();
+        assertTrue(sentFirst >= 1);
+        int sentSecond = deadlineReminderScheduler.sendUpcomingDeadlineReminders();
+        assertEquals(0, sentSecond);
+    }
+
+    @Test
+    void testBackendExcelAndVietnamesePdfExport() throws Exception {
+        String svToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+
+        // 1. Sinh viên không được phép xuất báo cáo của Khoa -> 403
+        mockMvc.perform(get("/api/reports/grades/excel").header("Authorization", "Bearer " + svToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/reports/summary/pdf").header("Authorization", "Bearer " + svToken))
+                .andExpect(status().isForbidden());
+
+        // 2. Khoa xuất Excel (.xlsx) -> đọc ngược bằng Apache POI xác nhận đủ 2 sheet và có dữ liệu SV
+        MvcResult excelRes = mockMvc.perform(get("/api/reports/grades/excel")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", containsString("BangDiem_ThucTap_GIMS.xlsx")))
+                .andReturn();
+
+        byte[] xlsxBytes = excelRes.getResponse().getContentAsByteArray();
+        assertTrue(xlsxBytes.length > 1000);
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsxBytes))) {
+            assertEquals(2, wb.getNumberOfSheets());
+            assertEquals("Bảng điểm thực tập", wb.getSheetName(0));
+            assertEquals("Thống kê tổng hợp", wb.getSheetName(1));
+            assertTrue(wb.getSheetAt(0).getLastRowNum() >= 11);
+        }
+
+        // 3. Khoa xuất PDF tiếng Việt -> kiểm tra magic header %PDF- và kích thước hợp lệ
+        MvcResult pdfRes = mockMvc.perform(get("/api/reports/summary/pdf")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", containsString("BaoCao_ThucTap_GIMS.pdf")))
+                .andReturn();
+
+        byte[] pdfBytes = pdfRes.getResponse().getContentAsByteArray();
+        assertTrue(pdfBytes.length > 1000);
+        String pdfHeader = new String(pdfBytes, 0, 5, StandardCharsets.US_ASCII);
+        assertEquals("%PDF-", pdfHeader);
+    }
+
+    @Test
+    void testAccountUpdateLecturerCrudAndCompanyApproval() throws Exception {
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+        String dnToken = loginAndGetToken("vienkhthuyloi", "123456", "DOANHNGHIEP");
+
+        // 1. Lấy userId thực của Nguyễn Văn An từ /api/accounts rồi cập nhật thông tin
+        MvcResult svLookup = mockMvc.perform(get("/api/accounts")
+                        .param("role", "SINHVIEN")
+                        .param("keyword", "nguyenvanan")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andReturn();
+        Long svAnUserId = objectMapper.readTree(svLookup.getResponse().getContentAsString())
+                .path("data").get(0).path("userId").asLong();
+
+        mockMvc.perform(put("/api/accounts/students/" + svAnUserId)
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "Nguyễn Văn An",
+                                  "studentCode": "2051060123",
+                                  "majorId": 1,
+                                  "className": "64CTTL9",
+                                  "gpa": 3.55,
+                                  "email": "an.nv@e.tlu.edu.vn",
+                                  "phone": "0981999888"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.className").value("64CTTL9"))
+                .andExpect(jsonPath("$.data.gpa").value(3.55));
+
+        // 2. Tạo, đăng nhập, sửa và khóa tài khoản Giảng viên mới (GV109)
+        MvcResult lecRes = mockMvc.perform(post("/api/accounts/lecturers")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "TS. Nguyễn Văn Dũng",
+                                  "username": "GV109",
+                                  "password": "",
+                                  "lecturerCode": "GV109",
+                                  "degree": "TS.",
+                                  "department": "Bộ môn Thủy lực",
+                                  "email": "dung.nv@tlu.edu.vn",
+                                  "phone": "0912000109"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("GIANGVIEN"))
+                .andExpect(jsonPath("$.data.lecturerCode").value("GV109"))
+                .andReturn();
+        Long newLecUserId = objectMapper.readTree(lecRes.getResponse().getContentAsString())
+                .path("data").path("userId").asLong();
+
+        loginAndGetToken("GV109", "123456", "GIANGVIEN");
+
+        mockMvc.perform(put("/api/accounts/lecturers/" + newLecUserId)
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "PGS.TS. Nguyễn Văn Dũng",
+                                  "lecturerCode": "GV109",
+                                  "degree": "PGS.TS.",
+                                  "department": "Khoa Công trình",
+                                  "email": "dung.nv@tlu.edu.vn",
+                                  "phone": "0912000109"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.degree").value("PGS.TS."));
+
+        // Không cho phép tự khóa chính tài khoản đang đăng nhập (GV102 userId = 1) -> 400
+        mockMvc.perform(patch("/api/accounts/1/toggle-active")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isBadRequest());
+
+        // 3. Quản trị Doanh nghiệp liên kết: GET đủ 7 DN, thêm DN mới, gắn tài khoản, tạm ngưng hợp tác chặn đăng vị trí
+        mockMvc.perform(get("/api/companies").header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(7)));
+
+        MvcResult compRes = mockMvc.perform(post("/api/companies")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Công ty Tư vấn Thủy điện Miền Bắc",
+                                  "shortName": "Tư vấn TĐ Miền Bắc",
+                                  "representative": "KS. Trần Minh Tâm",
+                                  "contactEmail": "hr@tdmb.vn",
+                                  "address": "Hà Nội",
+                                  "approved": true
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value(nullValue()))
+                .andReturn();
+        Long newCompId = objectMapper.readTree(compRes.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        // Cập nhật doanh nghiệp mới và cấp kèm tài khoản đăng nhập
+        mockMvc.perform(put("/api/companies/" + newCompId)
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Công ty Tư vấn Thủy điện Miền Bắc",
+                                  "shortName": "Tư vấn TĐ Miền Bắc",
+                                  "representative": "ThS. Trần Minh Tâm",
+                                  "contactEmail": "hr@tdmb.vn",
+                                  "phone": "02431112222",
+                                  "address": "Cầu Giấy, Hà Nội",
+                                  "website": "tdmb.vn",
+                                  "approved": true,
+                                  "username": "tuvantdmienbac",
+                                  "password": ""
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("tuvantdmienbac"))
+                .andExpect(jsonPath("$.data.website").value("https://tdmb.vn"));
+
+        loginAndGetToken("tuvantdmienbac", "123456", "DOANHNGHIEP");
+
+        // Tạm ngưng hợp tác Viện KH Thủy lợi VN (id=1) -> DN không thể đăng vị trí mới (400)
+        mockMvc.perform(patch("/api/companies/1/toggle-approved")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.approved").value(false));
+
+        mockMvc.perform(post("/api/positions")
+                        .header("Authorization", "Bearer " + dnToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Vị trí thử khi bị tạm ngưng",
+                                  "majorId": 1,
+                                  "quota": 2,
+                                  "submitForApproval": true
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testSeededDemoSubmissionsDownloadWithout404() throws Exception {
+        String svHuongToken = loginAndGetToken("tranthihuong", "sinhvien123", "SINHVIEN");
+        String svAnToken = loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+        String dnToken = loginAndGetToken("vienkhthuyloi", "123456", "DOANHNGHIEP");
+
+        // 1. Tải tệp PDF bài nộp mẫu id=1 (BaoCaoTuan1_TranThiHuong.pdf) -> 200 OK và là file PDF thật
+        MvcResult pdfSub = mockMvc.perform(get("/api/submissions/1/download")
+                        .header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        byte[] subPdfBytes = pdfSub.getResponse().getContentAsByteArray();
+        assertTrue(subPdfBytes.length > 500);
+        assertEquals("%PDF-", new String(subPdfBytes, 0, 5, StandardCharsets.US_ASCII));
+
+        // 2. Doanh nghiệp tải tệp DWG bài nộp mẫu id=2 -> 200 OK (không còn lỗi 404)
+        MvcResult dwgSub = mockMvc.perform(get("/api/submissions/2/download")
+                        .header("Authorization", "Bearer " + dnToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertTrue(dwgSub.getResponse().getContentAsByteArray().length > 20);
+
+        // 3. Chặn IDOR: sinh viên khác tải bài nộp của Trần Thị Hương -> 403
+        mockMvc.perform(get("/api/submissions/1/download")
+                        .header("Authorization", "Bearer " + svAnToken))
+                .andExpect(status().isForbidden());
     }
 }

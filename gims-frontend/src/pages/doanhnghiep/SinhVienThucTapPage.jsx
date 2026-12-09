@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../../api/axiosClient';
-import { companyApi } from '../../api/gimsApi';
+import { companyApi, studentApi } from '../../api/gimsApi';
 import EmptyState from '../../components/EmptyState';
 import { UsersIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
@@ -16,6 +16,7 @@ export default function SinhVienThucTapPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [detailStudent, setDetailStudent] = useState(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -46,6 +47,26 @@ export default function SinhVienThucTapPage() {
       showToast(`Đã sao chép địa chỉ email: ${email}`, 'info');
     } catch {
       showToast(`Email sinh viên: ${email}`, 'info');
+    }
+  };
+
+  const handleToggleAttention = async (sv) => {
+    const nextStatus = sv.internStatus === 'NEEDS_ATTENTION' ? 'IN_PROGRESS' : 'NEEDS_ATTENTION';
+    setUpdatingStatusId(sv.id);
+    try {
+      const updated = await studentApi.updateInternStatus(sv.id, nextStatus);
+      setInterns((prev) => prev.map((item) => (item.id === sv.id ? updated : item)));
+      setDetailStudent((prev) => (prev && prev.id === sv.id ? updated : prev));
+      showToast(
+        nextStatus === 'NEEDS_ATTENTION'
+          ? `Đã đánh dấu "${sv.name}" cần theo dõi`
+          : `Đã chuyển "${sv.name}" về Đang thực tập`,
+        'info'
+      );
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể cập nhật trạng thái sinh viên'), 'error');
+    } finally {
+      setUpdatingStatusId(null);
     }
   };
 
@@ -116,6 +137,9 @@ export default function SinhVienThucTapPage() {
                     {sv.internStatus === 'NEEDS_ATTENTION' && (
                       <StatusBadge domain="intern" status="NEEDS_ATTENTION" label="Cần chú ý" />
                     )}
+                    {sv.internStatus === 'COMPLETED' && (
+                      <StatusBadge domain="intern" status="COMPLETED" />
+                    )}
                   </div>
                   <div className="text-muted" style={{ fontSize: '13px', marginTop: '2px' }}>
                     {sv.majorName} — {sv.positionTitle || 'Chưa phân vị trí'}
@@ -141,6 +165,18 @@ export default function SinhVienThucTapPage() {
               </div>
 
               <div className="position-actions">
+                {sv.internStatus !== 'COMPLETED' && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${
+                      sv.internStatus === 'NEEDS_ATTENTION' ? 'btn-secondary' : 'btn-danger-outline'
+                    }`}
+                    disabled={updatingStatusId === sv.id}
+                    onClick={() => handleToggleAttention(sv)}
+                  >
+                    {sv.internStatus === 'NEEDS_ATTENTION' ? 'Bỏ theo dõi' : 'Cần theo dõi'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -195,12 +231,18 @@ export default function SinhVienThucTapPage() {
                 <span className="detail-meta-value">{detailStudent.studentCode}</span>
               </div>
               <div className="detail-meta-item">
-                <span className="detail-meta-label">Chuyên ngành</span>
-                <span className="detail-meta-value">{detailStudent.majorName}</span>
+                <span className="detail-meta-label">Lớp / Chuyên ngành</span>
+                <span className="detail-meta-value">
+                  {[detailStudent.className, detailStudent.majorName].filter(Boolean).join(' · ')}
+                </span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">Email</span>
                 <span className="detail-meta-value">{detailStudent.email || '—'}</span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Số điện thoại</span>
+                <span className="detail-meta-value">{detailStudent.phone || '—'}</span>
               </div>
               <div className="detail-meta-item">
                 <span className="detail-meta-label">GPA</span>
@@ -221,6 +263,28 @@ export default function SinhVienThucTapPage() {
                     : 'Chưa chấm'}
                 </span>
               </div>
+            </div>
+
+            <div className="detail-section">
+              <div className="detail-section-title">Kỹ năng chuyên môn</div>
+              {detailStudent.skills && detailStudent.skills.length > 0 ? (
+                <div className="skill-tags">
+                  {detailStudent.skills.map((skill, idx) => (
+                    <span key={`${skill}-${idx}`} className="skill-tag">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted">Sinh viên chưa cập nhật kỹ năng chuyên môn.</p>
+              )}
+            </div>
+
+            <div className="detail-section">
+              <div className="detail-section-title">Định hướng thực tập</div>
+              <p className="text-secondary">
+                {detailStudent.bio || 'Sinh viên chưa cập nhật định hướng thực tập.'}
+              </p>
             </div>
 
             {detailStudent.companyComment && (

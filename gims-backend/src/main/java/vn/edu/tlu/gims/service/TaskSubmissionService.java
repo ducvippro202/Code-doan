@@ -12,6 +12,7 @@ import vn.edu.tlu.gims.dto.task.TaskDto;
 import vn.edu.tlu.gims.dto.task.TaskRequest;
 import vn.edu.tlu.gims.entity.*;
 import vn.edu.tlu.gims.entity.enums.ApplicationStatus;
+import vn.edu.tlu.gims.entity.enums.NotificationType;
 import vn.edu.tlu.gims.entity.enums.Role;
 import vn.edu.tlu.gims.entity.enums.SubmissionStatus;
 import vn.edu.tlu.gims.entity.enums.TaskStatus;
@@ -27,11 +28,13 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Service
 public class TaskSubmissionService {
 
+    private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
             "pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "dwg", "zip", "rar", "png", "jpg", "jpeg", "txt"
     );
@@ -44,6 +47,7 @@ public class TaskSubmissionService {
     private final ApplicationRepository applicationRepository;
     private final InternshipPositionRepository positionRepository;
     private final BatchService batchService;
+    private final NotificationService notificationService;
 
     public TaskSubmissionService(
             @Value("${app.upload-dir:./uploads}") String uploadDir,
@@ -53,7 +57,8 @@ public class TaskSubmissionService {
             CompanyRepository companyRepository,
             ApplicationRepository applicationRepository,
             InternshipPositionRepository positionRepository,
-            BatchService batchService
+            BatchService batchService,
+            NotificationService notificationService
     ) {
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
         this.taskRepository = taskRepository;
@@ -63,6 +68,7 @@ public class TaskSubmissionService {
         this.applicationRepository = applicationRepository;
         this.positionRepository = positionRepository;
         this.batchService = batchService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -72,7 +78,7 @@ public class TaskSubmissionService {
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
 
         Optional<Application> appOpt = applicationRepository.findByStudentIdAndBatchId(student.getId(), batch.getId());
-        if (appOpt.isEmpty() || appOpt.get().getStatus() == ApplicationStatus.REJECTED) {
+        if (appOpt.isEmpty() || appOpt.get().getStatus() != ApplicationStatus.APPROVED) {
             return Collections.emptyList();
         }
 
@@ -80,15 +86,11 @@ public class TaskSubmissionService {
         Long companyId = app.getPosition().getCompany().getId();
         Long positionId = app.getPosition().getId();
 
-        long totalAssigned = applicationRepository.findByPositionCompanyIdOrderByIdAsc(companyId).stream()
-                .filter(a -> a.getStatus() != ApplicationStatus.REJECTED)
-                .count();
-
-        return taskRepository.findByCompanyIdOrderByDeadlineAsc(companyId).stream()
-                .filter(t -> t.getBatch().getId().equals(batch.getId()))
+        return taskRepository.findByCompanyIdAndBatchIdOrderByDeadlineAsc(companyId, batch.getId()).stream()
                 .filter(t -> t.getPosition() == null || t.getPosition().getId().equals(positionId))
                 .map(task -> {
                     long submittedCount = submissionRepository.countByTaskId(task.getId());
+                    long totalAssigned = countAssignedApprovedInterns(companyId, batch.getId(), task.getPosition());
                     SubmissionDto mySub = submissionRepository.findByTaskIdAndStudentId(task.getId(), student.getId())
                             .map(SubmissionDto::fromEntity)
                             .orElse(null);
@@ -103,16 +105,12 @@ public class TaskSubmissionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
 
-        long totalAssigned = applicationRepository.findByPositionCompanyIdOrderByIdAsc(company.getId()).stream()
-                .filter(a -> a.getBatch().getId().equals(batch.getId()) && a.getStatus() != ApplicationStatus.REJECTED)
-                .count();
-
-        return taskRepository.findByCompanyIdOrderByDeadlineAsc(company.getId()).stream()
-                .filter(t -> t.getBatch().getId().equals(batch.getId()))
+        return taskRepository.findByCompanyIdAndBatchIdOrderByDeadlineAsc(company.getId(), batch.getId()).stream()
                 .map(task -> {
                     List<SubmissionDto> subs = submissionRepository.findByTaskId(task.getId()).stream()
                             .map(SubmissionDto::fromEntity)
                             .toList();
+                    long totalAssigned = countAssignedApprovedInterns(company.getId(), batch.getId(), task.getPosition());
                     return TaskDto.fromEntity(task, subs.size(), totalAssigned, null, subs);
                 })
                 .toList();
@@ -127,13 +125,24 @@ public class TaskSubmissionService {
         Task task = new Task();
         task.setCompany(company);
         task.setBatch(batch);
-        applyTaskRequest(task, req, company.getId());
+        applyTaskRequest(task, req, company.getId(), batch.getId());
 
         Task saved = taskRepository.save(task);
-        long totalAssigned = applicationRepository.findByPositionCompanyIdOrderByIdAsc(company.getId()).stream()
-                .filter(a -> a.getBatch().getId().equals(batch.getId()) && a.getStatus() != ApplicationStatus.REJECTED)
-                .count();
-        return TaskDto.fromEntity(saved, 0, totalAssigned, null, Collections.emptyList());
+        List<Application> assignedApps = applicationRepository
+                .findByPositionCompanyIdAndBatchIdAndStatusOrderByIdAsc(company.getId(), batch.getId(), ApplicationStatus.APPROVED)
+                .stream()
+                .filter(a -> saved.getPosition() == null || a.getPosition().getId().equals(saved.getPosition().getId()))
+                .toList();
+        for (Application a : assignedApps) {
+            notificationService.notifyUser(
+                    a.getStudent().getUser(),
+                    "Nhiệm vụ mới: " + saved.getTitle(),
+                    company.getShortName() + " vừa giao nhiệm vụ \"" + saved.getTitle()
+                            + "\" (hạn nộp: " + saved.getDeadline().format(VN_DATE) + ").",
+                    NotificationType.DEADLINE
+            );
+        }
+        return TaskDto.fromEntity(saved, 0, assignedApps.size(), null, Collections.emptyList());
     }
 
     @Transactional
@@ -147,15 +156,30 @@ public class TaskSubmissionService {
             throw new AccessDeniedException("Bạn không có quyền sửa nhiệm vụ của doanh nghiệp khác");
         }
 
-        applyTaskRequest(task, req, company.getId());
+        applyTaskRequest(task, req, company.getId(), task.getBatch().getId());
         Task saved = taskRepository.save(task);
         List<SubmissionDto> subs = submissionRepository.findByTaskId(saved.getId()).stream()
                 .map(SubmissionDto::fromEntity)
                 .toList();
-        long totalAssigned = applicationRepository.findByPositionCompanyIdOrderByIdAsc(company.getId()).stream()
-                .filter(a -> a.getBatch().getId().equals(saved.getBatch().getId()) && a.getStatus() != ApplicationStatus.REJECTED)
-                .count();
+        long totalAssigned = countAssignedApprovedInterns(company.getId(), saved.getBatch().getId(), saved.getPosition());
         return TaskDto.fromEntity(saved, subs.size(), totalAssigned, null, subs);
+    }
+
+    @Transactional
+    public void deleteTask(Long companyUserId, Long taskId) {
+        Company company = companyRepository.findByUserId(companyUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
+        Task task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhiệm vụ ID=" + taskId));
+
+        if (!task.getCompany().getId().equals(company.getId())) {
+            throw new AccessDeniedException("Bạn không có quyền xóa nhiệm vụ của doanh nghiệp khác");
+        }
+        long submittedCount = submissionRepository.countByTaskId(taskId);
+        if (submittedCount > 0) {
+            throw new BusinessException("Không thể xóa nhiệm vụ đã có " + submittedCount + " bài nộp của sinh viên");
+        }
+        taskRepository.delete(task);
     }
 
     @Transactional
@@ -169,9 +193,15 @@ public class TaskSubmissionService {
         Application app = applicationRepository.findByStudentIdAndBatchId(student.getId(), batch.getId())
                 .orElseThrow(() -> new BusinessException("Bạn chưa đăng ký vị trí thực tập nào trong đợt hiện tại"));
 
-        if (app.getStatus() == ApplicationStatus.REJECTED
+        if (app.getStatus() != ApplicationStatus.APPROVED) {
+            throw new AccessDeniedException("Hồ sơ thực tập của bạn chưa được doanh nghiệp duyệt tiếp nhận, chưa thể nộp bài");
+        }
+        if (!task.getBatch().getId().equals(batch.getId())
                 || !app.getPosition().getCompany().getId().equals(task.getCompany().getId())) {
-            throw new AccessDeniedException("Nhiệm vụ này không thuộc doanh nghiệp bạn đang thực tập");
+            throw new AccessDeniedException("Nhiệm vụ này không thuộc doanh nghiệp hoặc đợt thực tập hiện tại của bạn");
+        }
+        if (task.getPosition() != null && !task.getPosition().getId().equals(app.getPosition().getId())) {
+            throw new AccessDeniedException("Nhiệm vụ này chỉ áp dụng cho vị trí \"" + task.getPosition().getTitle() + "\"");
         }
         if (task.getStatus() == TaskStatus.UPCOMING) {
             throw new BusinessException("Nhiệm vụ này chưa mở nộp");
@@ -229,7 +259,14 @@ public class TaskSubmissionService {
 
         submission.setCompanyFeedback(feedback.trim());
         submission.setStatus(SubmissionStatus.REVIEWED);
-        return SubmissionDto.fromEntity(submissionRepository.save(submission));
+        Submission saved = submissionRepository.save(submission);
+        notificationService.notifyUser(
+                saved.getStudent().getUser(),
+                "Doanh nghiệp đã nhận xét bài nộp",
+                company.getShortName() + " vừa cập nhật nhận xét cho bài nộp \"" + saved.getTask().getTitle() + "\".",
+                NotificationType.EVALUATION
+        );
+        return SubmissionDto.fromEntity(saved);
     }
 
     @Transactional(readOnly = true)
@@ -264,7 +301,15 @@ public class TaskSubmissionService {
         }
     }
 
-    private void applyTaskRequest(Task task, TaskRequest req, Long companyId) {
+    private long countAssignedApprovedInterns(Long companyId, Long batchId, InternshipPosition position) {
+        return applicationRepository.findByPositionCompanyIdAndBatchIdAndStatusOrderByIdAsc(
+                        companyId, batchId, ApplicationStatus.APPROVED
+                ).stream()
+                .filter(a -> position == null || a.getPosition().getId().equals(position.getId()))
+                .count();
+    }
+
+    private void applyTaskRequest(Task task, TaskRequest req, Long companyId, Long batchId) {
         task.setTitle(req.getTitle().trim());
         task.setDescription(req.getDescription() != null ? req.getDescription().trim() : "");
         task.setRequirementsText(req.getRequirements() == null ? "" : String.join("\n", req.getRequirements()));
@@ -275,6 +320,9 @@ public class TaskSubmissionService {
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí ID=" + req.getPositionId()));
             if (!pos.getCompany().getId().equals(companyId)) {
                 throw new AccessDeniedException("Vị trí không thuộc doanh nghiệp của bạn");
+            }
+            if (!pos.getBatch().getId().equals(batchId)) {
+                throw new BusinessException("Vị trí không thuộc đợt thực tập của nhiệm vụ này");
             }
             task.setPosition(pos);
         } else {

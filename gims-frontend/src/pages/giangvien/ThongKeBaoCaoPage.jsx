@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getApiErrorMessage } from '../../api/axiosClient';
-import { majorApi, studentApi } from '../../api/gimsApi';
+import { majorApi, reportApi, studentApi } from '../../api/gimsApi';
 import { useToast } from '../../context/ToastContext';
-import { calculateFinalScore, exportGradesToCsv } from '../../utils/helpers';
+import { calculateFinalScore } from '../../utils/helpers';
 
 export default function ThongKeBaoCaoPage() {
   const { showToast } = useToast();
@@ -11,6 +11,8 @@ export default function ThongKeBaoCaoPage() {
   const [majors, setMajors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -44,9 +46,12 @@ export default function ThongKeBaoCaoPage() {
     });
 
     const activeCount = students.filter((s) => s.internStatus === 'IN_PROGRESS').length;
+    const completedCount = students.filter((s) => s.internStatus === 'COMPLETED').length;
     const watchCount = students.filter((s) => s.internStatus === 'NEEDS_ATTENTION').length;
     const notStartedCount = students.filter((s) => s.internStatus === 'NOT_STARTED').length;
-    const activeRate = Math.round((activeCount / Math.max(1, students.length)) * 100);
+    const activeRate = Math.round(
+      ((activeCount + completedCount) / Math.max(1, students.length)) * 100
+    );
 
     const hasDnScore = students.filter(
       (s) => s.companyScore !== null && s.companyScore !== undefined
@@ -63,13 +68,15 @@ export default function ThongKeBaoCaoPage() {
       excellent: finalScores.filter((v) => v >= 9.0).length,
       good: finalScores.filter((v) => v >= 8.0 && v < 9.0).length,
       fair: finalScores.filter((v) => v >= 7.0 && v < 8.0).length,
-      average: finalScores.filter((v) => v < 7.0).length,
+      average: finalScores.filter((v) => v >= 5.0 && v < 7.0).length,
+      failed: finalScores.filter((v) => v < 5.0).length,
     };
 
     return {
       total: students.length,
       byMajor,
       activeCount,
+      completedCount,
       watchCount,
       notStartedCount,
       activeRate,
@@ -80,14 +87,28 @@ export default function ThongKeBaoCaoPage() {
     };
   }, [students, majors]);
 
-  const handlePrintPdf = () => {
-    showToast('Đang mở hộp thoại in / lưu báo cáo PDF...', 'info');
-    window.print();
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await reportApi.downloadSummaryPdf();
+      showToast('Đã xuất báo cáo tổng hợp PDF tiếng Việt từ máy chủ', 'success');
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể xuất báo cáo PDF'), 'error');
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
-  const handleExportExcel = () => {
-    exportGradesToCsv(students);
-    showToast('Đã xuất dữ liệu thống kê & bảng điểm ra CSV/Excel', 'success');
+  const handleExportExcel = async () => {
+    setExportingExcel(true);
+    try {
+      await reportApi.downloadGradesExcel();
+      showToast('Đã xuất bảng điểm & thống kê Excel (.xlsx) từ máy chủ', 'success');
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể xuất báo cáo Excel'), 'error');
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   if (loading) {
@@ -119,11 +140,21 @@ export default function ThongKeBaoCaoPage() {
           </p>
         </div>
         <div className="page-header-actions no-print">
-          <button type="button" className="btn btn-secondary" onClick={handleExportExcel}>
-            Xuất Excel (CSV)
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={exportingExcel}
+            onClick={handleExportExcel}
+          >
+            {exportingExcel ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
           </button>
-          <button type="button" className="btn btn-primary" onClick={handlePrintPdf}>
-            Xuất báo cáo PDF
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={exportingPdf}
+            onClick={handleExportPdf}
+          >
+            {exportingPdf ? 'Đang xuất PDF...' : 'Xuất báo cáo PDF'}
           </button>
         </div>
       </div>
@@ -168,6 +199,12 @@ export default function ThongKeBaoCaoPage() {
                 </span>
               </div>
               <div className="criteria-row">
+                <span className="text-secondary">Hoàn thành</span>
+                <span className="font-semibold text-success">
+                  {stats.completedCount} sinh viên
+                </span>
+              </div>
+              <div className="criteria-row">
                 <span className="text-secondary">Cần theo dõi</span>
                 <span className="font-semibold text-warning">
                   {stats.watchCount} sinh viên
@@ -183,7 +220,9 @@ export default function ThongKeBaoCaoPage() {
 
             <div className="info-banner mt-4" style={{ marginBottom: 0 }}>
               <div className="bar-stat-head">
-                <span className="font-semibold text-primary">Tỷ lệ đang hoạt động</span>
+                <span className="font-semibold text-primary">
+                  Tỷ lệ đang thực tập / hoàn thành
+                </span>
                 <span className="font-semibold text-primary" style={{ fontSize: '18px' }}>
                   {stats.activeRate}%
                 </span>
@@ -265,8 +304,12 @@ export default function ThongKeBaoCaoPage() {
                 <span className="font-semibold text-secondary">{stats.rankCounts.fair}</span>
               </div>
               <div className="criteria-row">
-                <span className="text-secondary">Trung bình (&lt; 7.0)</span>
-                <span className="font-semibold text-muted">{stats.rankCounts.average}</span>
+                <span className="text-secondary">Trung bình (5.0 – 6.9)</span>
+                <span className="font-semibold text-warning">{stats.rankCounts.average}</span>
+              </div>
+              <div className="criteria-row">
+                <span className="text-secondary">Không đạt (&lt; 5.0)</span>
+                <span className="font-semibold text-danger">{stats.rankCounts.failed}</span>
               </div>
             </div>
           </div>

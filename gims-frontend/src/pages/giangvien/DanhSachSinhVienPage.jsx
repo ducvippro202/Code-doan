@@ -1,36 +1,83 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../../api/axiosClient';
-import { majorApi, studentApi } from '../../api/gimsApi';
+import { applicationApi, majorApi, studentApi } from '../../api/gimsApi';
+import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
+import { useToast } from '../../context/ToastContext';
 
 export default function DanhSachSinhVienPage() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [students, setStudents] = useState([]);
   const [majors, setMajors] = useState([]);
+  const [lecturers, setLecturers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [search, setSearch] = useState('');
   const [majorFilter, setMajorFilter] = useState('ALL');
+  const [detailStudent, setDetailStudent] = useState(null);
+  const [selectedLecturerId, setSelectedLecturerId] = useState('');
+  const [selectedInternStatus, setSelectedInternStatus] = useState('');
+  const [savingDetail, setSavingDetail] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setErrorMsg('');
     try {
-      const [svList, majorList] = await Promise.all([
+      const [svList, majorList, lecturerList] = await Promise.all([
         studentApi.getAll(),
         majorApi.getAll(),
+        studentApi.getLecturers().catch(() => []),
       ]);
-      setStudents(Array.isArray(svList) ? svList : []);
+      const safeSv = Array.isArray(svList) ? svList : [];
+      setStudents(safeSv);
       setMajors(Array.isArray(majorList) ? majorList : []);
+      setLecturers(Array.isArray(lecturerList) ? lecturerList : []);
+      setDetailStudent((prev) => (prev ? safeSv.find((s) => s.id === prev.id) || null : null));
     } catch (error) {
       setErrorMsg(getApiErrorMessage(error));
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const openDetailModal = (sv) => {
+    setDetailStudent(sv);
+    setSelectedLecturerId(sv.lecturerId ? String(sv.lecturerId) : '');
+    setSelectedInternStatus(sv.internStatus || 'NOT_STARTED');
+  };
+
+  const handleSaveAssignment = async () => {
+    if (!detailStudent?.applicationId || !selectedLecturerId) return;
+    setSavingDetail(true);
+    try {
+      await applicationApi.assignLecturer(detailStudent.applicationId, Number(selectedLecturerId));
+      showToast(`Đã cập nhật giảng viên hướng dẫn cho ${detailStudent.name}`, 'success');
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể phân công giảng viên hướng dẫn'), 'error');
+    } finally {
+      setSavingDetail(false);
+    }
+  };
+
+  const handleSaveInternStatus = async () => {
+    if (!detailStudent || !selectedInternStatus) return;
+    setSavingDetail(true);
+    try {
+      const updated = await studentApi.updateInternStatus(detailStudent.id, selectedInternStatus);
+      setStudents((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      setDetailStudent(updated);
+      showToast(`Đã cập nhật trạng thái thực tập cho ${detailStudent.name}`, 'success');
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể cập nhật trạng thái thực tập'), 'error');
+    } finally {
+      setSavingDetail(false);
+    }
+  };
 
   useEffect(() => {
     loadData();
@@ -162,6 +209,7 @@ export default function DanhSachSinhVienPage() {
               <th scope="col">Doanh nghiệp</th>
               <th scope="col">Tiến độ</th>
               <th scope="col">Trạng thái</th>
+              <th scope="col">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -202,11 +250,199 @@ export default function DanhSachSinhVienPage() {
                 <td>
                   <StatusBadge domain="intern" status={sv.internStatus} />
                 </td>
+                <td>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => openDetailModal(sv)}
+                  >
+                    Chi tiết
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {/* Modal Hồ sơ chi tiết sinh viên cho Giảng viên / Khoa */}
+      <Modal
+        isOpen={Boolean(detailStudent)}
+        onClose={() => setDetailStudent(null)}
+        title={`Hồ sơ sinh viên: ${detailStudent?.name || ''}`}
+        footer={
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setDetailStudent(null)}
+          >
+            Đóng
+          </button>
+        }
+      >
+        {detailStudent && (
+          <div>
+            <div className="detail-meta-grid" style={{ marginTop: 0 }}>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Mã sinh viên</span>
+                <span className="detail-meta-value">{detailStudent.studentCode}</span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Lớp / Chuyên ngành</span>
+                <span className="detail-meta-value">
+                  {[detailStudent.className, detailStudent.majorName].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Email liên hệ</span>
+                <span className="detail-meta-value">{detailStudent.email || '—'}</span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Số điện thoại</span>
+                <span className="detail-meta-value">{detailStudent.phone || '—'}</span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">GPA</span>
+                <span className="detail-meta-value">
+                  {detailStudent.gpa !== null && detailStudent.gpa !== undefined
+                    ? `${detailStudent.gpa} / 4.00`
+                    : '—'}
+                </span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Đơn vị thực tập</span>
+                <span className="detail-meta-value">
+                  {detailStudent.companyName || 'Chưa có'}
+                </span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Tiến độ báo cáo</span>
+                <span className="detail-meta-value">
+                  {detailStudent.progressPercent}% ({detailStudent.submittedTasks}/
+                  {detailStudent.totalTasks} nhiệm vụ)
+                </span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Điểm DN / GV / Tổng kết</span>
+                <span className="detail-meta-value">
+                  {detailStudent.companyScore ?? '—'} / {detailStudent.lecturerScore ?? '—'} /{' '}
+                  <strong>{detailStudent.finalScore ?? '—'}</strong>
+                </span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Giảng viên hướng dẫn</span>
+                <span className="detail-meta-value">
+                  {detailStudent.lecturerName || 'Chưa phân công'}
+                </span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Trạng thái hồ sơ ĐK</span>
+                <span className="detail-meta-value">
+                  <StatusBadge domain="application" status={detailStudent.approvalStatus} />
+                </span>
+              </div>
+            </div>
+
+            <div className="detail-section">
+              <div className="detail-section-title">Điều phối trạng thái &amp; Phân công GVHD</div>
+              <div className="form-grid">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="detail-intern-status">
+                    Trạng thái thực tập
+                  </label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <select
+                      id="detail-intern-status"
+                      className="form-select"
+                      value={selectedInternStatus}
+                      onChange={(e) => setSelectedInternStatus(e.target.value)}
+                    >
+                      <option value="NOT_STARTED">Chưa bắt đầu</option>
+                      <option value="IN_PROGRESS">Đang thực tập</option>
+                      <option value="NEEDS_ATTENTION">Cần theo dõi</option>
+                      <option value="COMPLETED">Hoàn thành</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={
+                        savingDetail || selectedInternStatus === detailStudent.internStatus
+                      }
+                      onClick={handleSaveInternStatus}
+                    >
+                      Lưu
+                    </button>
+                  </div>
+                </div>
+
+                {detailStudent.applicationId && lecturers.length > 0 && (
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="detail-lecturer-select">
+                      Phân công GVHD
+                    </label>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <select
+                        id="detail-lecturer-select"
+                        className="form-select"
+                        value={selectedLecturerId}
+                        onChange={(e) => setSelectedLecturerId(e.target.value)}
+                      >
+                        <option value="">-- Chọn giảng viên --</option>
+                        {lecturers.map((lec) => (
+                          <option key={lec.id} value={String(lec.id)}>
+                            {lec.fullName} ({lec.lecturerCode})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={
+                          savingDetail ||
+                          !selectedLecturerId ||
+                          String(detailStudent.lecturerId || '') === selectedLecturerId
+                        }
+                        onClick={handleSaveAssignment}
+                      >
+                        Phân công
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {detailStudent.lecturerComment && (
+              <div className="detail-section">
+                <div className="detail-section-title">Nhận xét giảng viên</div>
+                <p className="text-secondary">{detailStudent.lecturerComment}</p>
+              </div>
+            )}
+
+            <div className="detail-section">
+              <div className="detail-section-title">Kỹ năng chuyên môn</div>
+              {detailStudent.skills && detailStudent.skills.length > 0 ? (
+                <div className="skill-tags">
+                  {detailStudent.skills.map((skill, idx) => (
+                    <span key={`${skill}-${idx}`} className="skill-tag">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted">Sinh viên chưa cập nhật kỹ năng trong hồ sơ.</p>
+              )}
+            </div>
+
+            <div className="detail-section">
+              <div className="detail-section-title">Định hướng thực tập</div>
+              <p className="text-secondary">
+                {detailStudent.bio || 'Sinh viên chưa cập nhật định hướng thực tập.'}
+              </p>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

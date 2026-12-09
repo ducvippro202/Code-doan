@@ -10,6 +10,7 @@ import vn.edu.tlu.gims.entity.InternshipBatch;
 import vn.edu.tlu.gims.entity.InternshipPosition;
 import vn.edu.tlu.gims.entity.Major;
 import vn.edu.tlu.gims.entity.enums.ApplicationStatus;
+import vn.edu.tlu.gims.entity.enums.NotificationType;
 import vn.edu.tlu.gims.entity.enums.PositionStatus;
 import vn.edu.tlu.gims.entity.enums.Role;
 import vn.edu.tlu.gims.exception.BusinessException;
@@ -22,6 +23,7 @@ import vn.edu.tlu.gims.security.GimsUserDetails;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -34,27 +36,34 @@ public class PositionService {
     private final MajorRepository majorRepository;
     private final ApplicationRepository applicationRepository;
     private final BatchService batchService;
+    private final NotificationService notificationService;
 
     public PositionService(
             InternshipPositionRepository positionRepository,
             CompanyRepository companyRepository,
             MajorRepository majorRepository,
             ApplicationRepository applicationRepository,
-            BatchService batchService
+            BatchService batchService,
+            NotificationService notificationService
     ) {
         this.positionRepository = positionRepository;
         this.companyRepository = companyRepository;
         this.majorRepository = majorRepository;
         this.applicationRepository = applicationRepository;
         this.batchService = batchService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
-    public List<PositionDto> getApprovedPositions(String field, String keyword, Long majorId) {
+    public List<PositionDto> getApprovedPositions(String field, String keyword, Long majorId, Long batchId) {
         String q = keyword == null ? "" : keyword.trim().toLowerCase();
         String f = field == null ? "" : field.trim();
+        Long targetBatchId = resolveTargetBatchId(batchId);
+        if (targetBatchId == null) {
+            return Collections.emptyList();
+        }
 
-        return positionRepository.findByStatusOrderByIdAsc(PositionStatus.APPROVED).stream()
+        return positionRepository.findByStatusAndBatchIdOrderByIdAsc(PositionStatus.APPROVED, targetBatchId).stream()
                 .filter(p -> f.isEmpty() || "Tất cả lĩnh vực".equalsIgnoreCase(f)
                         || p.getFieldName().equalsIgnoreCase(f))
                 .filter(p -> majorId == null || p.getMajor().getId().equals(majorId))
@@ -85,10 +94,14 @@ public class PositionService {
     }
 
     @Transactional(readOnly = true)
-    public List<PositionDto> getMyCompanyPositions(Long companyUserId) {
+    public List<PositionDto> getMyCompanyPositions(Long companyUserId, Long batchId) {
         Company company = companyRepository.findByUserId(companyUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
-        return positionRepository.findByCompanyIdOrderByIdDesc(company.getId()).stream()
+        Long targetBatchId = resolveTargetBatchId(batchId);
+        if (targetBatchId == null) {
+            return Collections.emptyList();
+        }
+        return positionRepository.findByCompanyIdAndBatchIdOrderByIdDesc(company.getId(), targetBatchId).stream()
                 .map(this::toDto)
                 .toList();
     }
@@ -97,6 +110,9 @@ public class PositionService {
     public PositionDto createPosition(Long companyUserId, PositionRequest req) {
         Company company = companyRepository.findByUserId(companyUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
+        if (!company.isApproved()) {
+            throw new BusinessException("Doanh nghiệp đang tạm ngưng liên kết với Khoa, chưa thể đăng vị trí tuyển dụng mới");
+        }
         Major major = majorRepository.findById(req.getMajorId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên ngành ID=" + req.getMajorId()));
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
@@ -109,7 +125,15 @@ public class PositionService {
         pos.setStatus(req.isSubmitForApproval() ? PositionStatus.PENDING : PositionStatus.DRAFT);
         pos.setSubmittedDate(LocalDate.now());
 
-        return toDto(positionRepository.save(pos));
+        InternshipPosition saved = positionRepository.save(pos);
+        if (saved.getStatus() == PositionStatus.PENDING) {
+            notificationService.notifyAllLecturers(
+                    "Vị trí mới chờ duyệt: " + saved.getTitle(),
+                    company.getName() + " vừa gửi duyệt vị trí \"" + saved.getTitle() + "\" (chỉ tiêu " + saved.getQuota() + " SV).",
+                    NotificationType.APPROVAL
+            );
+        }
+        return toDto(saved);
     }
 
     @Transactional
@@ -126,25 +150,46 @@ public class PositionService {
         pos.setMajor(major);
         applyRequest(pos, req, pos.getBatch());
         if (req.isSubmitForApproval()) {
+            if (!pos.getCompany().isApproved()) {
+                throw new BusinessException("Doanh nghiệp đang tạm ngưng liên kết với Khoa, chưa thể gửi duyệt vị trí");
+            }
             pos.setStatus(PositionStatus.PENDING);
             pos.setRejectionReason(null);
             pos.setSubmittedDate(LocalDate.now());
-        } else if (pos.getStatus() == PositionStatus.REJECTED) {
+        } else {
+            // Mọi chỉnh sửa lưu nháp (kể cả vị trí đã APPROVED) đều trở về DRAFT để bắt buộc qua bước Khoa duyệt lại
             pos.setStatus(PositionStatus.DRAFT);
         }
-        return toDto(positionRepository.save(pos));
+        InternshipPosition saved = positionRepository.save(pos);
+        if (saved.getStatus() == PositionStatus.PENDING) {
+            notificationService.notifyAllLecturers(
+                    "Vị trí chỉnh sửa chờ duyệt: " + saved.getTitle(),
+                    saved.getCompany().getName() + " vừa cập nhật và gửi lại vị trí \"" + saved.getTitle() + "\" để Khoa duyệt.",
+                    NotificationType.APPROVAL
+            );
+        }
+        return toDto(saved);
     }
 
     @Transactional
     public PositionDto submitForApproval(Long companyUserId, Long positionId) {
         InternshipPosition pos = getOwnedPosition(companyUserId, positionId);
+        if (!pos.getCompany().isApproved()) {
+            throw new BusinessException("Doanh nghiệp đang tạm ngưng liên kết với Khoa, chưa thể gửi duyệt vị trí");
+        }
         if (pos.getStatus() == PositionStatus.APPROVED) {
             throw new BusinessException("Vị trí này đã được Khoa phê duyệt");
         }
         pos.setStatus(PositionStatus.PENDING);
         pos.setRejectionReason(null);
         pos.setSubmittedDate(LocalDate.now());
-        return toDto(positionRepository.save(pos));
+        InternshipPosition saved = positionRepository.save(pos);
+        notificationService.notifyAllLecturers(
+                "Vị trí mới chờ duyệt: " + saved.getTitle(),
+                saved.getCompany().getName() + " vừa gửi duyệt vị trí \"" + saved.getTitle() + "\".",
+                NotificationType.APPROVAL
+        );
+        return toDto(saved);
     }
 
     @Transactional
@@ -155,8 +200,13 @@ public class PositionService {
     }
 
     @Transactional(readOnly = true)
-    public List<PositionDto> getPositionsForFaculty(String statusFilter) {
-        List<InternshipPosition> list = positionRepository.findByStatusNotOrderByIdDesc(PositionStatus.DRAFT);
+    public List<PositionDto> getPositionsForFaculty(String statusFilter, Long batchId) {
+        Long targetBatchId = resolveTargetBatchId(batchId);
+        if (targetBatchId == null) {
+            return Collections.emptyList();
+        }
+        List<InternshipPosition> list = positionRepository.findByStatusNotAndBatchIdOrderByIdDesc(
+                PositionStatus.DRAFT, targetBatchId);
         if (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter)) {
             PositionStatus st;
             try {
@@ -169,6 +219,17 @@ public class PositionService {
         return list.stream().map(this::toDto).toList();
     }
 
+    private Long resolveTargetBatchId(Long batchId) {
+        if (batchId != null) {
+            return batchId;
+        }
+        try {
+            return batchService.findActiveOrLatestBatch().getId();
+        } catch (ResourceNotFoundException ex) {
+            return null;
+        }
+    }
+
     @Transactional
     public PositionDto approvePosition(Long positionId) {
         InternshipPosition pos = positionRepository.findById(positionId)
@@ -178,7 +239,14 @@ public class PositionService {
         }
         pos.setStatus(PositionStatus.APPROVED);
         pos.setRejectionReason(null);
-        return toDto(positionRepository.save(pos));
+        InternshipPosition saved = positionRepository.save(pos);
+        notificationService.notifyUser(
+                saved.getCompany().getUser(),
+                "Khoa đã phê duyệt vị trí: " + saved.getTitle(),
+                "Vị trí \"" + saved.getTitle() + "\" đã được Khoa phê duyệt và hiển thị công khai để sinh viên đăng ký.",
+                NotificationType.APPROVAL
+        );
+        return toDto(saved);
     }
 
     @Transactional
@@ -190,7 +258,17 @@ public class PositionService {
         }
         pos.setStatus(PositionStatus.REJECTED);
         pos.setRejectionReason(reason != null ? reason.trim() : null);
-        return toDto(positionRepository.save(pos));
+        InternshipPosition saved = positionRepository.save(pos);
+        String reasonText = (saved.getRejectionReason() != null && !saved.getRejectionReason().isBlank())
+                ? " Lý do: " + saved.getRejectionReason()
+                : "";
+        notificationService.notifyUser(
+                saved.getCompany().getUser(),
+                "Khoa từ chối vị trí: " + saved.getTitle(),
+                "Vị trí \"" + saved.getTitle() + "\" chưa được duyệt." + reasonText,
+                NotificationType.APPROVAL
+        );
+        return toDto(saved);
     }
 
     private InternshipPosition getOwnedPosition(Long companyUserId, Long positionId) {

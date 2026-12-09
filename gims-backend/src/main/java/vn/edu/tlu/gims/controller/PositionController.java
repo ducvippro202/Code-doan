@@ -27,9 +27,10 @@ public class PositionController {
     public ApiResponse<List<PositionDto>> getApproved(
             @RequestParam(required = false) String field,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Long majorId
+            @RequestParam(required = false) Long majorId,
+            @RequestParam(required = false) Long batchId
     ) {
-        return ApiResponse.ok(positionService.getApprovedPositions(field, keyword, majorId));
+        return ApiResponse.ok(positionService.getApprovedPositions(field, keyword, majorId, batchId));
     }
 
     @GetMapping("/{id}")
@@ -42,8 +43,11 @@ public class PositionController {
 
     @GetMapping("/company/my")
     @PreAuthorize("hasRole('DOANHNGHIEP')")
-    public ApiResponse<List<PositionDto>> getMyCompanyPositions(@AuthenticationPrincipal GimsUserDetails principal) {
-        return ApiResponse.ok(positionService.getMyCompanyPositions(principal.getId()));
+    public ApiResponse<List<PositionDto>> getMyCompanyPositions(
+            @AuthenticationPrincipal GimsUserDetails principal,
+            @RequestParam(required = false) Long batchId
+    ) {
+        return ApiResponse.ok(positionService.getMyCompanyPositions(principal.getId(), batchId));
     }
 
     @PostMapping
@@ -85,8 +89,11 @@ public class PositionController {
 
     @GetMapping("/faculty")
     @PreAuthorize("hasRole('GIANGVIEN')")
-    public ApiResponse<List<PositionDto>> getForFaculty(@RequestParam(required = false) String status) {
-        return ApiResponse.ok(positionService.getPositionsForFaculty(status));
+    public ApiResponse<List<PositionDto>> getForFaculty(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long batchId
+    ) {
+        return ApiResponse.ok(positionService.getPositionsForFaculty(status, batchId));
     }
 
     @PutMapping("/{id}/approve")

@@ -52,4 +52,14 @@ public class TaskController {
     ) {
         return ApiResponse.ok("Đã cập nhật nhiệm vụ", taskSubmissionService.updateTask(principal.getId(), id, request));
     }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
+    public ApiResponse<Void> deleteTask(
+            @AuthenticationPrincipal GimsUserDetails principal,
+            @PathVariable Long id
+    ) {
+        taskSubmissionService.deleteTask(principal.getId(), id);
+        return ApiResponse.ok("Đã xóa nhiệm vụ thực tập", null);
+    }
 }

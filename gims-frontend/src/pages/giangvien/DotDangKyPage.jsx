@@ -8,18 +8,20 @@ import { CalendarIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 import { useToast } from '../../context/ToastContext';
-import { formatDateVN } from '../../utils/helpers';
+import { formatDateVN, getOffsetIsoDate } from '../../utils/helpers';
 
-const EMPTY_BATCH = {
-  name: '',
-  shortName: '',
-  regStart: '2025-12-01',
-  regEnd: '2026-01-15',
-  internStart: '2026-01-20',
-  internEnd: '2026-05-20',
-  status: 'OPEN',
-  note: '',
-};
+function getDefaultBatchForm() {
+  return {
+    name: '',
+    shortName: '',
+    regStart: getOffsetIsoDate(0),
+    regEnd: getOffsetIsoDate(21),
+    internStart: getOffsetIsoDate(26),
+    internEnd: getOffsetIsoDate(146),
+    status: 'OPEN',
+    note: '',
+  };
+}
 
 export default function DotDangKyPage() {
   const { showToast } = useToast();
@@ -32,7 +34,7 @@ export default function DotDangKyPage() {
   const [selectedBatchId, setSelectedBatchId] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(EMPTY_BATCH);
+  const [form, setForm] = useState(getDefaultBatchForm);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmToggleBatch, setConfirmToggleBatch] = useState(null);
@@ -41,12 +43,8 @@ export default function DotDangKyPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const [batchList, posList] = await Promise.all([
-        batchApi.getAll(),
-        positionApi.getApproved(),
-      ]);
+      const batchList = await batchApi.getAll();
       setBatches(Array.isArray(batchList) ? batchList : []);
-      setApprovedPositions(Array.isArray(posList) ? posList : []);
     } catch (error) {
       setErrorMsg(getApiErrorMessage(error));
     } finally {
@@ -65,6 +63,23 @@ export default function DotDangKyPage() {
     }
     return batches.find((b) => b.status === 'OPEN') || batches[0] || null;
   }, [batches, selectedBatchId]);
+
+  const loadBatchPositions = useCallback(async (batchId) => {
+    if (!batchId) {
+      setApprovedPositions([]);
+      return;
+    }
+    try {
+      const posList = await positionApi.getApproved({ batchId });
+      setApprovedPositions(Array.isArray(posList) ? posList : []);
+    } catch {
+      setApprovedPositions([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBatchPositions(activeBatch?.id);
+  }, [activeBatch?.id, loadBatchPositions]);
 
   const otherBatches = useMemo(() => {
     if (!activeBatch) return [];
@@ -90,7 +105,7 @@ export default function DotDangKyPage() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm(EMPTY_BATCH);
+    setForm(getDefaultBatchForm());
     setFormError('');
     setModalOpen(true);
   };

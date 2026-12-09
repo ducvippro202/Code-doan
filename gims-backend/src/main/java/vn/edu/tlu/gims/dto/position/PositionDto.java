@@ -12,6 +12,11 @@ public class PositionDto {
     private Long companyId;
     private String companyName;
     private String companyShortName;
+    private String companyAddress;
+    private String companyWebsite;
+    private String companyContactEmail;
+    private String companyPhone;
+    private String companyRepresentative;
     private Long batchId;
     private String batchShortName;
     private Long majorId;
@@ -45,6 +50,11 @@ public class PositionDto {
         dto.setCompanyId(p.getCompany().getId());
         dto.setCompanyName(p.getCompany().getName());
         dto.setCompanyShortName(p.getCompany().getShortName());
+        dto.setCompanyAddress(p.getCompany().getAddress());
+        dto.setCompanyWebsite(p.getCompany().getWebsite());
+        dto.setCompanyContactEmail(p.getCompany().getContactEmail());
+        dto.setCompanyPhone(p.getCompany().getUser() != null ? p.getCompany().getUser().getPhone() : null);
+        dto.setCompanyRepresentative(p.getCompany().getRepresentative());
         dto.setBatchId(p.getBatch().getId());
         dto.setBatchShortName(p.getBatch().getShortName());
         dto.setMajorId(p.getMajor().getId());
@@ -88,6 +98,21 @@ public class PositionDto {
 
     public String getCompanyShortName() { return companyShortName; }
     public void setCompanyShortName(String companyShortName) { this.companyShortName = companyShortName; }
+
+    public String getCompanyAddress() { return companyAddress; }
+    public void setCompanyAddress(String companyAddress) { this.companyAddress = companyAddress; }
+
+    public String getCompanyWebsite() { return companyWebsite; }
+    public void setCompanyWebsite(String companyWebsite) { this.companyWebsite = companyWebsite; }
+
+    public String getCompanyContactEmail() { return companyContactEmail; }
+    public void setCompanyContactEmail(String companyContactEmail) { this.companyContactEmail = companyContactEmail; }
+
+    public String getCompanyPhone() { return companyPhone; }
+    public void setCompanyPhone(String companyPhone) { this.companyPhone = companyPhone; }
+
+    public String getCompanyRepresentative() { return companyRepresentative; }
+    public void setCompanyRepresentative(String companyRepresentative) { this.companyRepresentative = companyRepresentative; }
 
     public Long getBatchId() { return batchId; }
     public void setBatchId(Long batchId) { this.batchId = batchId; }

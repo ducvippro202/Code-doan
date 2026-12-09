@@ -332,7 +332,7 @@ export default function HoSoCaNhanPage() {
                 </span>
               </div>
               <div className="detail-meta-item">
-                <span className="detail-meta-label">Sinh viên đang thực tập / đăng ký</span>
+                <span className="detail-meta-label">Sinh viên đã duyệt thực tập (đợt hiện hành)</span>
                 <span className="detail-meta-value">
                   {profile.currentInternsCount ?? 0} sinh viên
                 </span>

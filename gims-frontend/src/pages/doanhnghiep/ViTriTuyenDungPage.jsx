@@ -39,6 +39,7 @@ export default function ViTriTuyenDungPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [editingStatus, setEditingStatus] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -69,6 +70,7 @@ export default function ViTriTuyenDungPage() {
 
   const openCreateModal = () => {
     setEditingId(null);
+    setEditingStatus(null);
     setForm({
       ...EMPTY_FORM,
       majorId: majors[0]?.id ? String(majors[0].id) : '',
@@ -79,6 +81,7 @@ export default function ViTriTuyenDungPage() {
 
   const openEditModal = (pos) => {
     setEditingId(pos.id);
+    setEditingStatus(pos.status);
     setForm({
       title: pos.title || '',
       majorId: pos.majorId ? String(pos.majorId) : majors[0]?.id ? String(majors[0].id) : '',
@@ -139,7 +142,14 @@ export default function ViTriTuyenDungPage() {
     try {
       if (editingId) {
         await positionApi.update(editingId, payload);
-        showToast('Đã cập nhật thông tin vị trí tuyển dụng', 'success');
+        showToast(
+          submitForApproval
+            ? 'Đã cập nhật và gửi vị trí tới Khoa duyệt lại'
+            : editingStatus === 'APPROVED'
+            ? 'Đã lưu bản nháp — vị trí tạm ẩn khỏi sinh viên cho đến khi gửi Khoa duyệt lại'
+            : 'Đã lưu thay đổi vào bản nháp vị trí tuyển dụng',
+          'success'
+        );
       } else {
         await positionApi.create(payload);
         showToast(
@@ -359,6 +369,17 @@ export default function ViTriTuyenDungPage() {
           </>
         }
       >
+        {editingStatus === 'APPROVED' && (
+          <div className="info-banner mb-4" role="status">
+            <p className="info-banner-text">
+              <strong>Lưu ý duyệt lại:</strong> Vị trí này đã được Khoa duyệt. Mọi chỉnh sửa đều cần
+              Khoa phê duyệt lại — bấm <strong>Lưu nháp</strong> sẽ đưa vị trí về trạng thái Bản
+              nháp (tạm ẩn khỏi sinh viên), bấm <strong>Gửi Khoa duyệt</strong> sẽ chuyển sang Chờ
+              Khoa duyệt.
+            </p>
+          </div>
+        )}
+
         {formError && (
           <div className="eval-form-alert" role="alert">
             {formError}

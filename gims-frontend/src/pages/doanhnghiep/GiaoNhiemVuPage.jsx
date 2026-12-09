@@ -1,34 +1,40 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getApiErrorMessage } from '../../api/axiosClient';
-import { submissionApi, taskApi } from '../../api/gimsApi';
+import { positionApi, submissionApi, taskApi } from '../../api/gimsApi';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import DateInput from '../../components/DateInput';
 import EmptyState from '../../components/EmptyState';
 import { ClipboardCheckIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 import { useToast } from '../../context/ToastContext';
-import { formatDateTimeVN, formatDateVN } from '../../utils/helpers';
+import { formatDateTimeVN, formatDateVN, getOffsetIsoDate } from '../../utils/helpers';
 
-const EMPTY_FORM = {
-  title: '',
-  deadline: '2026-02-20',
-  status: 'OPEN',
-  description: '',
-  requirementsText: '',
-};
+function getDefaultTaskForm() {
+  return {
+    title: '',
+    positionId: '',
+    deadline: getOffsetIsoDate(7),
+    status: 'OPEN',
+    description: '',
+    requirementsText: '',
+  };
+}
 
 export default function GiaoNhiemVuPage() {
   const { showToast } = useToast();
 
   const [tasks, setTasks] = useState([]);
+  const [positions, setPositions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(getDefaultTaskForm);
   const [formError, setFormError] = useState('');
   const [savingTask, setSavingTask] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const [selectedTask, setSelectedTask] = useState(null);
   const [feedbackDrafts, setFeedbackDrafts] = useState({});
@@ -38,9 +44,13 @@ export default function GiaoNhiemVuPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const list = await taskApi.getCompany();
+      const [list, posList] = await Promise.all([
+        taskApi.getCompany(),
+        positionApi.getMyCompany().catch(() => []),
+      ]);
       const safeList = Array.isArray(list) ? list : [];
       setTasks(safeList);
+      setPositions(Array.isArray(posList) ? posList : []);
       setSelectedTask((prev) =>
         prev ? safeList.find((t) => t.id === prev.id) || null : null
       );
@@ -57,7 +67,7 @@ export default function GiaoNhiemVuPage() {
 
   const openCreateModal = () => {
     setEditingTaskId(null);
-    setForm(EMPTY_FORM);
+    setForm(getDefaultTaskForm());
     setFormError('');
     setFormOpen(true);
   };
@@ -66,6 +76,7 @@ export default function GiaoNhiemVuPage() {
     setEditingTaskId(task.id);
     setForm({
       title: task.title || '',
+      positionId: task.positionId ? String(task.positionId) : '',
       deadline: task.deadline || '',
       status: task.status || 'OPEN',
       description: task.description || '',
@@ -88,6 +99,7 @@ export default function GiaoNhiemVuPage() {
 
     const payload = {
       title: form.title.trim(),
+      positionId: form.positionId ? Number(form.positionId) : null,
       deadline: form.deadline,
       status: form.status,
       description: form.description.trim() || 'Thực hiện và nộp báo cáo đúng thời hạn.',
@@ -112,6 +124,20 @@ export default function GiaoNhiemVuPage() {
       setFormError(getApiErrorMessage(error, 'Không thể lưu nhiệm vụ'));
     } finally {
       setSavingTask(false);
+    }
+  };
+
+  const handleDeleteTask = async () => {
+    if (!deleteTarget) return;
+    try {
+      await taskApi.delete(deleteTarget.id);
+      showToast(`Đã xóa nhiệm vụ "${deleteTarget.title}"`, 'success');
+      if (selectedTask?.id === deleteTarget.id) {
+        setSelectedTask(null);
+      }
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể xóa nhiệm vụ'), 'error');
     }
   };
 
@@ -204,8 +230,9 @@ export default function GiaoNhiemVuPage() {
                 <div>
                   <h2 className="position-title">{task.title}</h2>
                   <p className="position-meta">
-                    Deadline: <strong>{formatDateVN(task.deadline)}</strong> · {task.submittedCount}/
-                    {task.totalAssigned} đã nộp
+                    Deadline: <strong>{formatDateVN(task.deadline)}</strong> ·{' '}
+                    {task.positionTitle ? `Vị trí: ${task.positionTitle}` : 'Tất cả vị trí'} ·{' '}
+                    {task.submittedCount}/{task.totalAssigned} đã nộp
                   </p>
                   <p className="text-secondary mt-2" style={{ marginBottom: 0, fontSize: '13px' }}>
                     {task.description}
@@ -228,6 +255,19 @@ export default function GiaoNhiemVuPage() {
                   onClick={() => openEditModal(task)}
                 >
                   Chỉnh sửa
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger-outline btn-sm"
+                  disabled={task.submittedCount > 0}
+                  title={
+                    task.submittedCount > 0
+                      ? 'Không thể xóa nhiệm vụ đã có sinh viên nộp bài'
+                      : 'Xóa nhiệm vụ này'
+                  }
+                  onClick={() => setDeleteTarget(task)}
+                >
+                  Xóa
                 </button>
               </div>
             </article>
@@ -280,6 +320,29 @@ export default function GiaoNhiemVuPage() {
               }}
               required
             />
+          </div>
+
+          <div className="form-group full-width">
+            <label className="form-label" htmlFor="new-task-position">
+              Phạm vi áp dụng (theo vị trí tuyển dụng)
+            </label>
+            <select
+              id="new-task-position"
+              className="form-select"
+              value={form.positionId}
+              onChange={(e) => setForm({ ...form, positionId: e.target.value })}
+            >
+              <option value="">Tất cả sinh viên thực tập tại doanh nghiệp</option>
+              {positions
+                .filter(
+                  (p) => p.status === 'APPROVED' || String(p.id) === String(form.positionId)
+                )
+                .map((pos) => (
+                  <option key={pos.id} value={String(pos.id)}>
+                    {pos.title}
+                  </option>
+                ))}
+            </select>
           </div>
 
           <div className="form-group">
@@ -449,6 +512,16 @@ export default function GiaoNhiemVuPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteTask}
+        title="Xóa nhiệm vụ thực tập?"
+        description={`Nhiệm vụ "${deleteTarget?.title}" sẽ bị xóa vĩnh viễn. Bạn có chắc muốn tiếp tục?`}
+        confirmLabel="Xóa nhiệm vụ"
+        danger
+      />
     </div>
   );
 }

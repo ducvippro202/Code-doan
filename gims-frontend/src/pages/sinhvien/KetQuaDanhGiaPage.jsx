@@ -144,6 +144,23 @@ export default function KetQuaDanhGiaPage() {
           </div>
         </div>
       </div>
+
+      <div className="card mt-6">
+        <div className="card-header">
+          <h2 className="card-title">Nhận xét từ Giảng viên hướng dẫn</h2>
+          <span className="text-muted" style={{ fontSize: '13px' }}>
+            {lecturerScore !== null ? `Điểm GV: ${lecturerScore}/10` : 'Chưa chấm điểm'}
+          </span>
+        </div>
+        <div className="card-body">
+          <div className="info-banner" style={{ marginBottom: 0 }}>
+            <p className="info-banner-text">
+              {evaluation?.lecturerComment ||
+                'Giảng viên hướng dẫn chưa cập nhật nhận xét cho kỳ thực tập này.'}
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

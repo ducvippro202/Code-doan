@@ -3,13 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../../api/axiosClient';
 import { studentApi } from '../../api/gimsApi';
 import StatusBadge from '../../components/StatusBadge';
+import { useToast } from '../../context/ToastContext';
 
 export default function TheoDoiTienDoPage() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [updatingId, setUpdatingId] = useState(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -27,6 +30,25 @@ export default function TheoDoiTienDoPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const handleToggleAttention = async (sv) => {
+    const nextStatus = sv.internStatus === 'NEEDS_ATTENTION' ? 'IN_PROGRESS' : 'NEEDS_ATTENTION';
+    setUpdatingId(sv.id);
+    try {
+      const updated = await studentApi.updateInternStatus(sv.id, nextStatus);
+      setStudents((prev) => prev.map((item) => (item.id === sv.id ? updated : item)));
+      showToast(
+        nextStatus === 'NEEDS_ATTENTION'
+          ? `Đã gắn cờ Cần theo dõi cho ${sv.name}`
+          : `Đã bỏ cờ theo dõi cho ${sv.name}`,
+        'info'
+      );
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể cập nhật trạng thái sinh viên'), 'error');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -96,19 +118,20 @@ export default function TheoDoiTienDoPage() {
                   <span className="text-muted" style={{ fontSize: '12px' }}>
                     {sv.studentCode}
                   </span>
-                  {sv.internStatus === 'NEEDS_ATTENTION' && (
-                    <StatusBadge domain="intern" status="NEEDS_ATTENTION" label="Chú ý" />
-                  )}
+                  <StatusBadge domain="intern" status={sv.internStatus} />
                 </div>
                 <div className="text-muted" style={{ fontSize: '13px', marginTop: '2px' }}>
                   {sv.companyShortName || 'Chưa có'} — {sv.positionTitle || 'Chưa đăng ký'}
+                  {sv.lecturerName ? ` · GVHD: ${sv.lecturerName}` : ''}
                 </div>
               </div>
             </div>
 
             <div className="student-row-progress">
               <div className="bar-stat-head" style={{ fontSize: '12px' }}>
-                <span className="text-muted">Tiến độ</span>
+                <span className="text-muted">
+                  Tiến độ ({sv.submittedTasks}/{sv.totalTasks} nhiệm vụ)
+                </span>
                 <span className="font-semibold text-primary">{sv.progressPercent}%</span>
               </div>
               <div className="progress-track">
@@ -142,6 +165,18 @@ export default function TheoDoiTienDoPage() {
                     : '—'}
                 </div>
               </div>
+              {sv.internStatus !== 'COMPLETED' && (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${
+                    sv.internStatus === 'NEEDS_ATTENTION' ? 'btn-secondary' : 'btn-danger-outline'
+                  }`}
+                  disabled={updatingId === sv.id}
+                  onClick={() => handleToggleAttention(sv)}
+                >
+                  {sv.internStatus === 'NEEDS_ATTENTION' ? 'Bỏ theo dõi' : 'Cần theo dõi'}
+                </button>
+              )}
             </div>
           </div>
         ))}

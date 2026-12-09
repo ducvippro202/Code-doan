@@ -3,6 +3,7 @@ import { getApiErrorMessage } from '../../api/axiosClient';
 import { applicationApi, batchApi, positionApi } from '../../api/gimsApi';
 import EmptyState from '../../components/EmptyState';
 import { CheckCircleIcon } from '../../components/Icons';
+import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 import { useToast } from '../../context/ToastContext';
 import { formatDateVN } from '../../utils/helpers';
@@ -19,6 +20,7 @@ export default function DuyetDangKyPage() {
 
   const [filterPosition, setFilterPosition] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [detailApp, setDetailApp] = useState(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -66,6 +68,7 @@ export default function DuyetDangKyPage() {
         showToast(`Đã từ chối đăng ký của ${app.studentName}`, 'warning');
       }
       window.dispatchEvent(new Event('gims:refresh-badges'));
+      setDetailApp(null);
       await loadData();
     } catch (error) {
       showToast(getApiErrorMessage(error, 'Thao tác duyệt hồ sơ thất bại'), 'error');
@@ -80,6 +83,7 @@ export default function DuyetDangKyPage() {
       const res = await applicationApi.approveAllPending();
       showToast(`Đã duyệt ${res?.approvedCount ?? 0} hồ sơ theo chỉ tiêu`, 'success');
       window.dispatchEvent(new Event('gims:refresh-badges'));
+      setDetailApp(null);
       await loadData();
     } catch (error) {
       showToast(getApiErrorMessage(error, 'Không thể duyệt hàng loạt'), 'error');
@@ -264,6 +268,13 @@ export default function DuyetDangKyPage() {
                     <div className="position-actions">
                       <button
                         type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setDetailApp(app)}
+                      >
+                        Xem hồ sơ
+                      </button>
+                      <button
+                        type="button"
                         className="btn btn-success btn-sm"
                         disabled={
                           isRegistrationOpen || app.status === 'APPROVED' || busyId === app.id
@@ -300,6 +311,132 @@ export default function DuyetDangKyPage() {
           </table>
         </div>
       )}
+
+      {/* Modal Xem hồ sơ chi tiết sinh viên ứng tuyển */}
+      <Modal
+        isOpen={Boolean(detailApp)}
+        onClose={() => setDetailApp(null)}
+        title={`Hồ sơ ứng viên: ${detailApp?.studentName || ''}`}
+        footer={
+          detailApp && (
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setDetailApp(null)}
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger-outline"
+                disabled={
+                  isRegistrationOpen || detailApp.status === 'REJECTED' || busyId === detailApp.id
+                }
+                title={
+                  isRegistrationOpen
+                    ? 'Chờ Khoa đóng đợt đăng ký để mở khóa thao tác từ chối'
+                    : undefined
+                }
+                onClick={() => handleReview(detailApp, false)}
+              >
+                Từ chối
+              </button>
+              <button
+                type="button"
+                className="btn btn-success"
+                disabled={
+                  isRegistrationOpen || detailApp.status === 'APPROVED' || busyId === detailApp.id
+                }
+                title={
+                  isRegistrationOpen
+                    ? 'Chờ Khoa đóng đợt đăng ký để mở khóa thao tác duyệt'
+                    : undefined
+                }
+                onClick={() => handleReview(detailApp, true)}
+              >
+                Duyệt tiếp nhận
+              </button>
+            </>
+          )
+        }
+      >
+        {detailApp && (
+          <div>
+            <div className="detail-meta-grid" style={{ marginTop: 0 }}>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Mã sinh viên</span>
+                <span className="detail-meta-value">{detailApp.studentCode}</span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Lớp / Chuyên ngành</span>
+                <span className="detail-meta-value">
+                  {[detailApp.studentClassName, detailApp.studentMajor].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">GPA</span>
+                <span className="detail-meta-value">
+                  {detailApp.studentGpa !== null && detailApp.studentGpa !== undefined
+                    ? `${detailApp.studentGpa} / 4.00`
+                    : '—'}
+                </span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Trạng thái hồ sơ</span>
+                <span className="detail-meta-value">
+                  <StatusBadge domain="application" status={detailApp.status} />
+                </span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Email liên hệ</span>
+                <span className="detail-meta-value">{detailApp.studentEmail || '—'}</span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Số điện thoại</span>
+                <span className="detail-meta-value">{detailApp.studentPhone || '—'}</span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Vị trí đăng ký</span>
+                <span className="detail-meta-value">{detailApp.positionTitle}</span>
+              </div>
+              <div className="detail-meta-item">
+                <span className="detail-meta-label">Ngày đăng ký</span>
+                <span className="detail-meta-value">{formatDateVN(detailApp.registeredDate)}</span>
+              </div>
+            </div>
+
+            <div className="detail-section">
+              <div className="detail-section-title">Kỹ năng chuyên môn</div>
+              {detailApp.studentSkills && detailApp.studentSkills.length > 0 ? (
+                <div className="skill-tags">
+                  {detailApp.studentSkills.map((skill, idx) => (
+                    <span key={`${skill}-${idx}`} className="skill-tag">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted">Sinh viên chưa cập nhật kỹ năng trong hồ sơ cá nhân.</p>
+              )}
+            </div>
+
+            <div className="detail-section">
+              <div className="detail-section-title">Định hướng thực tập</div>
+              <p className="text-secondary">
+                {detailApp.studentBio || 'Sinh viên chưa cập nhật định hướng thực tập.'}
+              </p>
+            </div>
+
+            {detailApp.note && (
+              <div className="detail-section">
+                <div className="detail-section-title">Ghi chú kèm đơn đăng ký</div>
+                <p className="text-secondary">{detailApp.note}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

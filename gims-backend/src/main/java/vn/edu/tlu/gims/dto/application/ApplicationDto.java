@@ -5,6 +5,9 @@ import vn.edu.tlu.gims.entity.Application;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 public class ApplicationDto {
     private Long id;
@@ -12,6 +15,11 @@ public class ApplicationDto {
     private String studentName;
     private String studentCode;
     private String studentMajor;
+    private String studentClassName;
+    private String studentEmail;
+    private String studentPhone;
+    private List<String> studentSkills;
+    private String studentBio;
     private BigDecimal studentGpa;
     private Long positionId;
     private String positionTitle;
@@ -22,6 +30,8 @@ public class ApplicationDto {
     private Long batchId;
     private String batchShortName;
     private LocalDate batchRegEnd;
+    private Long lecturerId;
+    private String lecturerName;
     private String status;
     private LocalDate registeredDate;
     private LocalDateTime reviewedAt;
@@ -34,6 +44,11 @@ public class ApplicationDto {
         dto.setStudentName(a.getStudent().getUser().getFullName());
         dto.setStudentCode(a.getStudent().getStudentCode());
         dto.setStudentMajor(a.getStudent().getMajor().getName());
+        dto.setStudentClassName(a.getStudent().getClassName());
+        dto.setStudentEmail(a.getStudent().getUser().getEmail());
+        dto.setStudentPhone(a.getStudent().getUser().getPhone());
+        dto.setStudentSkills(splitSkills(a.getStudent().getSkillsText()));
+        dto.setStudentBio(a.getStudent().getBio());
         dto.setStudentGpa(a.getStudent().getGpa());
         dto.setPositionId(a.getPosition().getId());
         dto.setPositionTitle(a.getPosition().getTitle());
@@ -44,6 +59,10 @@ public class ApplicationDto {
         dto.setBatchId(a.getBatch().getId());
         dto.setBatchShortName(a.getBatch().getShortName());
         dto.setBatchRegEnd(a.getBatch().getRegEnd());
+        if (a.getLecturer() != null) {
+            dto.setLecturerId(a.getLecturer().getId());
+            dto.setLecturerName(a.getLecturer().getUser().getFullName());
+        }
         dto.setStatus(a.getStatus().name());
         dto.setRegisteredDate(a.getRegisteredDate());
         dto.setReviewedAt(a.getReviewedAt());
@@ -66,8 +85,31 @@ public class ApplicationDto {
     public String getStudentMajor() { return studentMajor; }
     public void setStudentMajor(String studentMajor) { this.studentMajor = studentMajor; }
 
+    public String getStudentClassName() { return studentClassName; }
+    public void setStudentClassName(String studentClassName) { this.studentClassName = studentClassName; }
+
+    public String getStudentEmail() { return studentEmail; }
+    public void setStudentEmail(String studentEmail) { this.studentEmail = studentEmail; }
+
+    public String getStudentPhone() { return studentPhone; }
+    public void setStudentPhone(String studentPhone) { this.studentPhone = studentPhone; }
+
+    public List<String> getStudentSkills() { return studentSkills; }
+    public void setStudentSkills(List<String> studentSkills) { this.studentSkills = studentSkills; }
+
+    public String getStudentBio() { return studentBio; }
+    public void setStudentBio(String studentBio) { this.studentBio = studentBio; }
+
     public BigDecimal getStudentGpa() { return studentGpa; }
     public void setStudentGpa(BigDecimal studentGpa) { this.studentGpa = studentGpa; }
+
+    private static List<String> splitSkills(String raw) {
+        if (raw == null || raw.isBlank()) return Collections.emptyList();
+        return Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+    }
 
     public Long getPositionId() { return positionId; }
     public void setPositionId(Long positionId) { this.positionId = positionId; }
@@ -95,6 +137,12 @@ public class ApplicationDto {
 
     public LocalDate getBatchRegEnd() { return batchRegEnd; }
     public void setBatchRegEnd(LocalDate batchRegEnd) { this.batchRegEnd = batchRegEnd; }
+
+    public Long getLecturerId() { return lecturerId; }
+    public void setLecturerId(Long lecturerId) { this.lecturerId = lecturerId; }
+
+    public String getLecturerName() { return lecturerName; }
+    public void setLecturerName(String lecturerName) { this.lecturerName = lecturerName; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

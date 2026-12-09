@@ -2,6 +2,18 @@ import axiosClient from './axiosClient';
 
 const unwrap = (promise) => promise.then((res) => res.data?.data);
 
+async function downloadBinaryFile(url, fallbackFileName) {
+  const res = await axiosClient.get(url, { responseType: 'blob' });
+  const blobUrl = URL.createObjectURL(res.data);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = fallbackFileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(blobUrl);
+}
+
 export const authApi = {
   login: (payload) => unwrap(axiosClient.post('/auth/login', payload)),
   me: () => unwrap(axiosClient.get('/auth/me')),
@@ -13,12 +25,27 @@ export const profileApi = {
   updateMe: (payload) => unwrap(axiosClient.put('/profile/me', payload)),
 };
 
+export const accountApi = {
+  getAll: (params) => unwrap(axiosClient.get('/accounts', { params })),
+  createStudent: (payload) => unwrap(axiosClient.post('/accounts/students', payload)),
+  updateStudent: (userId, payload) => unwrap(axiosClient.put(`/accounts/students/${userId}`, payload)),
+  createCompany: (payload) => unwrap(axiosClient.post('/accounts/companies', payload)),
+  updateCompany: (userId, payload) => unwrap(axiosClient.put(`/accounts/companies/${userId}`, payload)),
+  createLecturer: (payload) => unwrap(axiosClient.post('/accounts/lecturers', payload)),
+  updateLecturer: (userId, payload) => unwrap(axiosClient.put(`/accounts/lecturers/${userId}`, payload)),
+  toggleActive: (userId) => unwrap(axiosClient.patch(`/accounts/${userId}/toggle-active`)),
+  resetPassword: (userId) => unwrap(axiosClient.post(`/accounts/${userId}/reset-password`)),
+};
+
 export const majorApi = {
   getAll: () => unwrap(axiosClient.get('/majors')),
 };
 
 export const companyApi = {
   getAll: () => unwrap(axiosClient.get('/companies')),
+  create: (payload) => unwrap(axiosClient.post('/companies', payload)),
+  update: (id, payload) => unwrap(axiosClient.put(`/companies/${id}`, payload)),
+  toggleApproved: (id) => unwrap(axiosClient.patch(`/companies/${id}/toggle-approved`)),
   getMyInterns: () => unwrap(axiosClient.get('/companies/me/interns')),
 };
 
@@ -33,7 +60,7 @@ export const batchApi = {
 export const positionApi = {
   getApproved: (params) => unwrap(axiosClient.get('/positions/approved', { params })),
   getById: (id) => unwrap(axiosClient.get(`/positions/${id}`)),
-  getMyCompany: () => unwrap(axiosClient.get('/positions/company/my')),
+  getMyCompany: (params) => unwrap(axiosClient.get('/positions/company/my', { params })),
   create: (payload) => unwrap(axiosClient.post('/positions', payload)),
   update: (id, payload) => unwrap(axiosClient.put(`/positions/${id}`, payload)),
   submit: (id) => unwrap(axiosClient.patch(`/positions/${id}/submit`)),
@@ -53,10 +80,15 @@ export const applicationApi = {
   approve: (id) => unwrap(axiosClient.put(`/applications/${id}/approve`)),
   reject: (id) => unwrap(axiosClient.put(`/applications/${id}/reject`)),
   approveAllPending: () => unwrap(axiosClient.post('/applications/company/approve-all-pending')),
+  assignLecturer: (id, lecturerId) =>
+    unwrap(axiosClient.patch(`/applications/${id}/lecturer`, { lecturerId })),
 };
 
 export const studentApi = {
   getAll: (params) => unwrap(axiosClient.get('/students', { params })),
+  updateInternStatus: (studentId, internStatus) =>
+    unwrap(axiosClient.patch(`/students/${studentId}/intern-status`, { internStatus })),
+  getLecturers: () => unwrap(axiosClient.get('/students/lecturers')),
 };
 
 export const taskApi = {
@@ -64,6 +96,7 @@ export const taskApi = {
   getCompany: () => unwrap(axiosClient.get('/tasks/company')),
   create: (payload) => unwrap(axiosClient.post('/tasks', payload)),
   update: (id, payload) => unwrap(axiosClient.put(`/tasks/${id}`, payload)),
+  delete: (id) => unwrap(axiosClient.delete(`/tasks/${id}`)),
 };
 
 export const submissionApi = {
@@ -102,4 +135,15 @@ export const evaluationApi = {
   getFaculty: () => unwrap(axiosClient.get('/evaluations/faculty')),
   saveFaculty: (studentId, payload) =>
     unwrap(axiosClient.put(`/evaluations/faculty/${studentId}`, payload)),
+};
+
+export const notificationApi = {
+  getMy: () => unwrap(axiosClient.get('/notifications/my')),
+  markRead: (id) => unwrap(axiosClient.patch(`/notifications/${id}/read`)),
+  markAllRead: () => unwrap(axiosClient.patch('/notifications/read-all')),
+};
+
+export const reportApi = {
+  downloadGradesExcel: () => downloadBinaryFile('/reports/grades/excel', 'BangDiem_ThucTap_GIMS.xlsx'),
+  downloadSummaryPdf: () => downloadBinaryFile('/reports/summary/pdf', 'BaoCao_ThucTap_GIMS.pdf'),
 };

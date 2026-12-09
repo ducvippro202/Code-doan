@@ -94,9 +94,7 @@ public class ProfileService {
             company.setWebsite(website);
 
             user.setFullName(companyName);
-            if (contactEmail != null) {
-                user.setEmail(contactEmail);
-            }
+            user.setEmail(contactEmail);
             userRepository.save(user);
             companyRepository.save(company);
         } else if (user.getRole() == Role.GIANGVIEN) {
@@ -167,11 +165,14 @@ public class ProfileService {
                 dto.setWebsite(c.getWebsite());
                 dto.setCompanyApproved(c.isApproved());
 
+                Long activeBatchId = activeBatch != null ? activeBatch.getId() : null;
                 long activePositions = positionRepository.findByCompanyIdOrderByIdDesc(c.getId()).stream()
                         .filter(p -> p.getStatus() == PositionStatus.APPROVED)
+                        .filter(p -> activeBatchId == null || p.getBatch().getId().equals(activeBatchId))
                         .count();
                 long internsCount = applicationRepository.findByPositionCompanyIdOrderByIdAsc(c.getId()).stream()
-                        .filter(a -> a.getStatus() != ApplicationStatus.REJECTED)
+                        .filter(a -> a.getStatus() == ApplicationStatus.APPROVED)
+                        .filter(a -> activeBatchId == null || a.getBatch().getId().equals(activeBatchId))
                         .count();
                 dto.setActivePositionsCount(activePositions);
                 dto.setCurrentInternsCount(internsCount);
@@ -183,7 +184,9 @@ public class ProfileService {
                 dto.setDegree(l.getDegree());
                 dto.setDepartment(l.getDepartment());
             });
-            long pendingPositions = positionRepository.findByStatusOrderByIdAsc(PositionStatus.PENDING).size();
+            long pendingPositions = activeBatch != null
+                    ? positionRepository.findByStatusAndBatchIdOrderByIdAsc(PositionStatus.PENDING, activeBatch.getId()).size()
+                    : positionRepository.findByStatusOrderByIdAsc(PositionStatus.PENDING).size();
             long totalStudents = studentRepository.count();
             dto.setPendingPositionsCount(pendingPositions);
             dto.setTotalStudentsCount(totalStudents);

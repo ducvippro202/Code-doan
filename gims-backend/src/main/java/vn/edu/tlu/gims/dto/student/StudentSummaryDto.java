@@ -1,6 +1,8 @@
 package vn.edu.tlu.gims.dto.student;
 
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
 
 public class StudentSummaryDto {
     private Long id;
@@ -8,11 +10,17 @@ public class StudentSummaryDto {
     private String avatarLetter;
     private String studentCode;
     private String email;
+    private String phone;
+    private List<String> skills = Collections.emptyList();
+    private String bio;
     private Long majorId;
     private String majorName;
     private String className;
     private BigDecimal gpa;
     private String internStatus;
+    private Long applicationId;
+    private Long lecturerId;
+    private String lecturerName;
     private Long positionId;
     private String positionTitle;
     private String companyName;
@@ -24,6 +32,7 @@ public class StudentSummaryDto {
     private BigDecimal companyScore;
     private String companyComment;
     private BigDecimal lecturerScore;
+    private String lecturerComment;
     private BigDecimal finalScore;
     private String rankLabel;
 
@@ -42,6 +51,15 @@ public class StudentSummaryDto {
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
 
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+
+    public List<String> getSkills() { return skills; }
+    public void setSkills(List<String> skills) { this.skills = skills; }
+
+    public String getBio() { return bio; }
+    public void setBio(String bio) { this.bio = bio; }
+
     public Long getMajorId() { return majorId; }
     public void setMajorId(Long majorId) { this.majorId = majorId; }
 
@@ -56,6 +74,15 @@ public class StudentSummaryDto {
 
     public String getInternStatus() { return internStatus; }
     public void setInternStatus(String internStatus) { this.internStatus = internStatus; }
+
+    public Long getApplicationId() { return applicationId; }
+    public void setApplicationId(Long applicationId) { this.applicationId = applicationId; }
+
+    public Long getLecturerId() { return lecturerId; }
+    public void setLecturerId(Long lecturerId) { this.lecturerId = lecturerId; }
+
+    public String getLecturerName() { return lecturerName; }
+    public void setLecturerName(String lecturerName) { this.lecturerName = lecturerName; }
 
     public Long getPositionId() { return positionId; }
     public void setPositionId(Long positionId) { this.positionId = positionId; }
@@ -89,6 +116,9 @@ public class StudentSummaryDto {
 
     public BigDecimal getLecturerScore() { return lecturerScore; }
     public void setLecturerScore(BigDecimal lecturerScore) { this.lecturerScore = lecturerScore; }
+
+    public String getLecturerComment() { return lecturerComment; }
+    public void setLecturerComment(String lecturerComment) { this.lecturerComment = lecturerComment; }
 
     public BigDecimal getFinalScore() { return finalScore; }
     public void setFinalScore(BigDecimal finalScore) { this.finalScore = finalScore; }

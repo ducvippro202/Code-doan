@@ -8,6 +8,7 @@ import vn.edu.tlu.gims.entity.*;
 import vn.edu.tlu.gims.entity.enums.ApplicationStatus;
 import vn.edu.tlu.gims.entity.enums.BatchStatus;
 import vn.edu.tlu.gims.entity.enums.InternStatus;
+import vn.edu.tlu.gims.entity.enums.NotificationType;
 import vn.edu.tlu.gims.entity.enums.PositionStatus;
 import vn.edu.tlu.gims.exception.BusinessException;
 import vn.edu.tlu.gims.exception.ResourceNotFoundException;
@@ -15,18 +16,26 @@ import vn.edu.tlu.gims.repository.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class ApplicationService {
+
+    private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final ApplicationRepository applicationRepository;
     private final StudentRepository studentRepository;
     private final InternshipPositionRepository positionRepository;
     private final CompanyRepository companyRepository;
     private final LecturerRepository lecturerRepository;
+    private final EvaluationRepository evaluationRepository;
     private final BatchService batchService;
+    private final NotificationService notificationService;
 
     public ApplicationService(
             ApplicationRepository applicationRepository,
@@ -34,14 +43,18 @@ public class ApplicationService {
             InternshipPositionRepository positionRepository,
             CompanyRepository companyRepository,
             LecturerRepository lecturerRepository,
-            BatchService batchService
+            EvaluationRepository evaluationRepository,
+            BatchService batchService,
+            NotificationService notificationService
     ) {
         this.applicationRepository = applicationRepository;
         this.studentRepository = studentRepository;
         this.positionRepository = positionRepository;
         this.companyRepository = companyRepository;
         this.lecturerRepository = lecturerRepository;
+        this.evaluationRepository = evaluationRepository;
         this.batchService = batchService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -61,6 +74,10 @@ public class ApplicationService {
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
         if (batch.getStatus() != BatchStatus.OPEN) {
             throw new BusinessException("Đợt đăng ký hiện đã đóng, không thể đăng ký vị trí mới");
+        }
+        if (batch.getRegEnd() != null && LocalDate.now().isAfter(batch.getRegEnd())) {
+            throw new BusinessException("Đã quá hạn đăng ký (" + batch.getRegEnd().format(VN_DATE)
+                    + "), hệ thống không tiếp nhận đăng ký mới");
         }
 
         InternshipPosition position = positionRepository.findById(positionId)
@@ -86,12 +103,19 @@ public class ApplicationService {
         app.setStudent(student);
         app.setPosition(position);
         app.setBatch(batch);
-        lecturerRepository.findAll().stream().findFirst().ifPresent(app::setLecturer);
+        pickDefaultLecturer(batch.getId()).ifPresent(app::setLecturer);
         app.setStatus(ApplicationStatus.PENDING);
         app.setRegisteredDate(LocalDate.now());
         app.setNote(note);
 
-        return ApplicationDto.fromEntity(applicationRepository.save(app));
+        Application saved = applicationRepository.save(app);
+        notificationService.notifyUser(
+                position.getCompany().getUser(),
+                "Sinh viên đăng ký mới: " + student.getUser().getFullName(),
+                student.getUser().getFullName() + " (" + student.getStudentCode() + ") vừa đăng ký vị trí \"" + position.getTitle() + "\".",
+                NotificationType.APPROVAL
+        );
+        return ApplicationDto.fromEntity(saved);
     }
 
     @Transactional
@@ -114,8 +138,9 @@ public class ApplicationService {
     public List<ApplicationDto> getCompanyApplications(Long companyUserId, Long positionId, String statusFilter) {
         Company company = companyRepository.findByUserId(companyUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
+        InternshipBatch batch = batchService.findActiveOrLatestBatch();
 
-        return applicationRepository.findByPositionCompanyIdOrderByIdAsc(company.getId()).stream()
+        return applicationRepository.findByPositionCompanyIdAndBatchIdOrderByIdAsc(company.getId(), batch.getId()).stream()
                 .filter(a -> positionId == null || a.getPosition().getId().equals(positionId))
                 .filter(a -> statusFilter == null || statusFilter.isBlank() || "ALL".equalsIgnoreCase(statusFilter)
                         || a.getStatus().name().equalsIgnoreCase(statusFilter))
@@ -152,7 +177,18 @@ public class ApplicationService {
             app.setStatus(ApplicationStatus.REJECTED);
         }
         app.setReviewedAt(LocalDateTime.now());
-        return ApplicationDto.fromEntity(applicationRepository.save(app));
+        Application saved = applicationRepository.save(app);
+        notificationService.notifyUser(
+                saved.getStudent().getUser(),
+                approve
+                        ? "Doanh nghiệp đã duyệt hồ sơ thực tập"
+                        : "Hồ sơ thực tập chưa được doanh nghiệp tiếp nhận",
+                approve
+                        ? company.getName() + " đã tiếp nhận bạn vào vị trí \"" + saved.getPosition().getTitle() + "\". Bạn có thể theo dõi nhiệm vụ thực tập ngay."
+                        : company.getName() + " đã từ chối hồ sơ đăng ký vị trí \"" + saved.getPosition().getTitle() + "\".",
+                NotificationType.APPROVAL
+        );
+        return ApplicationDto.fromEntity(saved);
     }
 
     @Transactional
@@ -164,8 +200,8 @@ public class ApplicationService {
             throw new BusinessException("Đợt đăng ký đang mở, chỉ có thể duyệt hồ sơ sau khi Khoa đóng đợt");
         }
 
-        List<Application> pendingList = applicationRepository.findByPositionCompanyIdAndStatusOrderByIdAsc(
-                company.getId(), ApplicationStatus.PENDING);
+        List<Application> pendingList = applicationRepository.findByPositionCompanyIdAndBatchIdAndStatusOrderByIdAsc(
+                company.getId(), batch.getId(), ApplicationStatus.PENDING);
 
         int count = 0;
         for (Application app : pendingList) {
@@ -179,9 +215,57 @@ public class ApplicationService {
                     app.getStudent().setInternStatus(InternStatus.IN_PROGRESS);
                     studentRepository.save(app.getStudent());
                 }
+                notificationService.notifyUser(
+                        app.getStudent().getUser(),
+                        "Doanh nghiệp đã duyệt hồ sơ thực tập",
+                        company.getName() + " đã tiếp nhận bạn vào vị trí \"" + app.getPosition().getTitle() + "\".",
+                        NotificationType.APPROVAL
+                );
                 count++;
             }
         }
         return count;
+    }
+
+    @Transactional
+    public ApplicationDto assignLecturer(Long applicationId, Long lecturerId) {
+        Application app = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ đăng ký ID=" + applicationId));
+        Lecturer lecturer = lecturerRepository.findById(lecturerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giảng viên hướng dẫn ID=" + lecturerId));
+
+        app.setLecturer(lecturer);
+        Application saved = applicationRepository.save(app);
+
+        evaluationRepository.findByStudentIdAndBatchId(app.getStudent().getId(), app.getBatch().getId())
+                .ifPresent(eval -> {
+                    eval.setLecturer(lecturer);
+                    evaluationRepository.save(eval);
+                });
+
+        notificationService.notifyUser(
+                saved.getStudent().getUser(),
+                "Cập nhật giảng viên hướng dẫn",
+                "Khoa đã phân công " + lecturer.getUser().getFullName() + " (" + lecturer.getLecturerCode() + ") hướng dẫn thực tập cho bạn.",
+                NotificationType.SYSTEM
+        );
+
+        return ApplicationDto.fromEntity(saved);
+    }
+
+    private Optional<Lecturer> pickDefaultLecturer(Long batchId) {
+        List<Lecturer> lecturers = lecturerRepository.findAll();
+        if (lecturers.isEmpty()) {
+            return Optional.empty();
+        }
+        if (lecturers.size() == 1) {
+            return Optional.of(lecturers.get(0));
+        }
+        Map<Long, Long> loadByLecturer = applicationRepository.findByBatchIdOrderByIdAsc(batchId).stream()
+                .filter(a -> a.getLecturer() != null)
+                .collect(Collectors.groupingBy(a -> a.getLecturer().getId(), Collectors.counting()));
+        return lecturers.stream()
+                .min(Comparator.comparingLong((Lecturer l) -> loadByLecturer.getOrDefault(l.getId(), 0L))
+                        .thenComparing(Lecturer::getId));
     }
 }

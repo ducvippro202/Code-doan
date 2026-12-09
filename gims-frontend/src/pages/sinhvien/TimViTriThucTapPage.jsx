@@ -8,6 +8,7 @@ import { SearchIcon } from '../../components/Icons';
 import StatusBadge from '../../components/StatusBadge';
 import { FIELD_OPTIONS } from '../../constants/evaluation';
 import { useToast } from '../../context/ToastContext';
+import { getSafeHttpUrl } from '../../utils/helpers';
 
 export default function TimViTriThucTapPage() {
   const { showToast } = useToast();
@@ -236,6 +237,48 @@ export default function TimViTriThucTapPage() {
                     {skill}
                   </span>
                 ))}
+              </div>
+            </div>
+
+            <div className="detail-section">
+              <div className="detail-section-title">Thông tin liên hệ doanh nghiệp</div>
+              <div className="detail-meta-grid" style={{ marginTop: 0 }}>
+                <div className="detail-meta-item">
+                  <span className="detail-meta-label">Địa chỉ đơn vị</span>
+                  <span className="detail-meta-value">
+                    {detailPosition.companyAddress || detailPosition.location || '—'}
+                  </span>
+                </div>
+                <div className="detail-meta-item">
+                  <span className="detail-meta-label">Người đại diện</span>
+                  <span className="detail-meta-value">
+                    {detailPosition.companyRepresentative || detailPosition.mentorName || '—'}
+                  </span>
+                </div>
+                <div className="detail-meta-item">
+                  <span className="detail-meta-label">Email tuyển dụng</span>
+                  <span className="detail-meta-value">
+                    {detailPosition.companyContactEmail || '—'}
+                  </span>
+                </div>
+                <div className="detail-meta-item">
+                  <span className="detail-meta-label">Số điện thoại</span>
+                  <span className="detail-meta-value">{detailPosition.companyPhone || '—'}</span>
+                </div>
+                {getSafeHttpUrl(detailPosition.companyWebsite) && (
+                  <div className="detail-meta-item">
+                    <span className="detail-meta-label">Trang web doanh nghiệp</span>
+                    <span className="detail-meta-value">
+                      <a
+                        href={getSafeHttpUrl(detailPosition.companyWebsite)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {detailPosition.companyWebsite}
+                      </a>
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>

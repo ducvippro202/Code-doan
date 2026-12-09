@@ -8,4 +8,5 @@ import java.util.Optional;
 public interface LecturerRepository extends JpaRepository<Lecturer, Long> {
     Optional<Lecturer> findByUserId(Long userId);
     Optional<Lecturer> findByLecturerCode(String lecturerCode);
+    boolean existsByLecturerCode(String lecturerCode);
 }

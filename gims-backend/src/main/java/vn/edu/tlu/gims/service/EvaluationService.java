@@ -8,6 +8,9 @@ import vn.edu.tlu.gims.dto.evaluation.EvaluationDto;
 import vn.edu.tlu.gims.dto.evaluation.LecturerEvaluationRequest;
 import vn.edu.tlu.gims.entity.*;
 import vn.edu.tlu.gims.entity.enums.ApplicationStatus;
+import vn.edu.tlu.gims.entity.enums.InternStatus;
+import vn.edu.tlu.gims.entity.enums.NotificationType;
+import vn.edu.tlu.gims.exception.BusinessException;
 import vn.edu.tlu.gims.exception.ResourceNotFoundException;
 import vn.edu.tlu.gims.repository.*;
 
@@ -25,6 +28,7 @@ public class EvaluationService {
     private final LecturerRepository lecturerRepository;
     private final ApplicationRepository applicationRepository;
     private final BatchService batchService;
+    private final NotificationService notificationService;
 
     public EvaluationService(
             EvaluationRepository evaluationRepository,
@@ -32,7 +36,8 @@ public class EvaluationService {
             CompanyRepository companyRepository,
             LecturerRepository lecturerRepository,
             ApplicationRepository applicationRepository,
-            BatchService batchService
+            BatchService batchService,
+            NotificationService notificationService
     ) {
         this.evaluationRepository = evaluationRepository;
         this.studentRepository = studentRepository;
@@ -40,6 +45,7 @@ public class EvaluationService {
         this.lecturerRepository = lecturerRepository;
         this.applicationRepository = applicationRepository;
         this.batchService = batchService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -56,8 +62,9 @@ public class EvaluationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
 
-        return applicationRepository.findByPositionCompanyIdOrderByIdAsc(company.getId()).stream()
-                .filter(a -> a.getBatch().getId().equals(batch.getId()) && a.getStatus() != ApplicationStatus.REJECTED)
+        return applicationRepository.findByPositionCompanyIdAndBatchIdAndStatusOrderByIdAsc(
+                        company.getId(), batch.getId(), ApplicationStatus.APPROVED
+                ).stream()
                 .map(a -> buildDtoForStudent(a.getStudent(), batch, a))
                 .toList();
     }
@@ -73,8 +80,8 @@ public class EvaluationService {
         Application app = applicationRepository.findByStudentIdAndBatchId(student.getId(), batch.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Sinh viên chưa có hồ sơ đăng ký trong đợt hiện tại"));
         if (!app.getPosition().getCompany().getId().equals(company.getId())
-                || app.getStatus() == ApplicationStatus.REJECTED) {
-            throw new AccessDeniedException("Sinh viên này không thực tập tại doanh nghiệp của bạn");
+                || app.getStatus() != ApplicationStatus.APPROVED) {
+            throw new AccessDeniedException("Chỉ có thể chấm điểm sinh viên đã được duyệt tiếp nhận thực tập tại doanh nghiệp của bạn");
         }
 
         Evaluation eval = evaluationRepository.findByStudentIdAndBatchId(student.getId(), batch.getId())
@@ -106,6 +113,12 @@ public class EvaluationService {
 
         recalculateFinalScore(eval);
         Evaluation saved = evaluationRepository.save(eval);
+        notificationService.notifyUser(
+                student.getUser(),
+                "Doanh nghiệp đã cập nhật điểm đánh giá",
+                company.getName() + " vừa chấm điểm đánh giá quá trình thực tập của bạn: " + saved.getCompanyScore() + "/10.",
+                NotificationType.EVALUATION
+        );
         return mapEvaluation(student, app, saved);
     }
 
@@ -126,6 +139,9 @@ public class EvaluationService {
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
 
         Optional<Application> appOpt = applicationRepository.findByStudentIdAndBatchId(student.getId(), batch.getId());
+        if (appOpt.isEmpty() || appOpt.get().getStatus() != ApplicationStatus.APPROVED) {
+            throw new BusinessException("Sinh viên chưa được doanh nghiệp duyệt tiếp nhận thực tập trong đợt hiện tại, chưa thể chấm điểm");
+        }
         Evaluation eval = evaluationRepository.findByStudentIdAndBatchId(student.getId(), batch.getId())
                 .orElseGet(() -> {
                     Evaluation e = new Evaluation();
@@ -143,6 +159,16 @@ public class EvaluationService {
 
         recalculateFinalScore(eval);
         Evaluation saved = evaluationRepository.save(eval);
+        String msg = saved.getFinalScore() != null
+                ? "Giảng viên " + lecturer.getUser().getFullName() + " đã chấm điểm " + saved.getLecturerScore()
+                    + "/10. Điểm tổng kết chính thức: " + saved.getFinalScore() + " (" + saved.getRankLabel() + ")."
+                : "Giảng viên " + lecturer.getUser().getFullName() + " đã chấm điểm hướng dẫn: " + saved.getLecturerScore() + "/10.";
+        notificationService.notifyUser(
+                student.getUser(),
+                "Giảng viên đã chấm điểm thực tập",
+                msg,
+                NotificationType.EVALUATION
+        );
         return mapEvaluation(student, appOpt.orElse(null), saved);
     }
 
@@ -153,6 +179,10 @@ public class EvaluationService {
                     .setScale(2, RoundingMode.HALF_UP);
             eval.setFinalScore(finalScore);
             eval.setRankLabel(resolveRankLabel(finalScore));
+            if (eval.getStudent().getInternStatus() != InternStatus.COMPLETED) {
+                eval.getStudent().setInternStatus(InternStatus.COMPLETED);
+                studentRepository.save(eval.getStudent());
+            }
         } else {
             eval.setFinalScore(null);
             eval.setRankLabel(null);
@@ -191,10 +221,14 @@ public class EvaluationService {
             dto.setCompanyId(app.getPosition().getCompany().getId());
             dto.setCompanyName(app.getPosition().getCompany().getName());
             dto.setCompanyShortName(app.getPosition().getCompany().getShortName());
-        } else if (eval != null && eval.getCompany() != null) {
-            dto.setCompanyId(eval.getCompany().getId());
-            dto.setCompanyName(eval.getCompany().getName());
-            dto.setCompanyShortName(eval.getCompany().getShortName());
+            dto.setApprovalStatus(app.getStatus().name());
+        } else {
+            dto.setApprovalStatus("NONE");
+            if (eval != null && eval.getCompany() != null) {
+                dto.setCompanyId(eval.getCompany().getId());
+                dto.setCompanyName(eval.getCompany().getName());
+                dto.setCompanyShortName(eval.getCompany().getShortName());
+            }
         }
 
         if (eval != null) {

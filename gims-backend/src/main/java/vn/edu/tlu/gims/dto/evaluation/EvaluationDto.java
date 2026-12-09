@@ -14,6 +14,7 @@ public class EvaluationDto {
     private Long companyId;
     private String companyName;
     private String companyShortName;
+    private String approvalStatus;
     private BigDecimal scoreAttitude;
     private BigDecimal scoreTechnical;
     private BigDecimal scoreCommunication;
@@ -56,6 +57,9 @@ public class EvaluationDto {
 
     public String getCompanyShortName() { return companyShortName; }
     public void setCompanyShortName(String companyShortName) { this.companyShortName = companyShortName; }
+
+    public String getApprovalStatus() { return approvalStatus; }
+    public void setApprovalStatus(String approvalStatus) { this.approvalStatus = approvalStatus; }
 
     public BigDecimal getScoreAttitude() { return scoreAttitude; }
     public void setScoreAttitude(BigDecimal scoreAttitude) { this.scoreAttitude = scoreAttitude; }

@@ -9,6 +9,9 @@ import java.util.Optional;
 
 public interface InternshipBatchRepository extends JpaRepository<InternshipBatch, Long> {
     List<InternshipBatch> findAllByOrderByIdDesc();
+    List<InternshipBatch> findByStatus(BatchStatus status);
+    boolean existsByStatus(BatchStatus status);
+    boolean existsByStatusAndIdNot(BatchStatus status, Long id);
     Optional<InternshipBatch> findFirstByStatusOrderByIdDesc(BatchStatus status);
     Optional<InternshipBatch> findFirstByOrderByIdDesc();
 }

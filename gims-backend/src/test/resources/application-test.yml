@@ -10,4 +10,5 @@ spring:
     show-sql: false
 
 app:
+  upload-dir: ./target/test-uploads
   seed-demo-data: true
