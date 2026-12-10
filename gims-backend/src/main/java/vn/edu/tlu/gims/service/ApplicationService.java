@@ -80,7 +80,7 @@ public class ApplicationService {
                     + "), hệ thống không tiếp nhận đăng ký mới");
         }
 
-        InternshipPosition position = positionRepository.findById(positionId)
+        InternshipPosition position = positionRepository.findByIdForUpdate(positionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí tuyển dụng ID=" + positionId));
         if (position.getStatus() != PositionStatus.APPROVED) {
             throw new BusinessException("Vị trí thực tập này chưa được Khoa duyệt hoặc đã ngừng tuyển");
@@ -163,10 +163,13 @@ public class ApplicationService {
         }
 
         if (approve) {
+            // Khóa dòng vị trí (SELECT ... FOR UPDATE) để tuần tự hóa các luồng duyệt đồng thời, chống vượt chỉ tiêu
+            InternshipPosition lockedPosition = positionRepository.findByIdForUpdate(app.getPosition().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí tuyển dụng ID=" + app.getPosition().getId()));
             long approvedCount = applicationRepository.countByPositionIdAndStatus(
-                    app.getPosition().getId(), ApplicationStatus.APPROVED);
-            if (app.getStatus() != ApplicationStatus.APPROVED && approvedCount >= app.getPosition().getQuota()) {
-                throw new BusinessException("Vị trí \"" + app.getPosition().getTitle() + "\" đã đủ chỉ tiêu (" + app.getPosition().getQuota() + ")");
+                    lockedPosition.getId(), ApplicationStatus.APPROVED);
+            if (app.getStatus() != ApplicationStatus.APPROVED && approvedCount >= lockedPosition.getQuota()) {
+                throw new BusinessException("Vị trí \"" + lockedPosition.getTitle() + "\" đã đủ chỉ tiêu (" + lockedPosition.getQuota() + ")");
             }
             app.setStatus(ApplicationStatus.APPROVED);
             if (app.getStudent().getInternStatus() == InternStatus.NOT_STARTED) {
@@ -177,7 +180,7 @@ public class ApplicationService {
             app.setStatus(ApplicationStatus.REJECTED);
         }
         app.setReviewedAt(LocalDateTime.now());
-        Application saved = applicationRepository.save(app);
+        Application saved = applicationRepository.saveAndFlush(app);
         notificationService.notifyUser(
                 saved.getStudent().getUser(),
                 approve
@@ -203,14 +206,26 @@ public class ApplicationService {
         List<Application> pendingList = applicationRepository.findByPositionCompanyIdAndBatchIdAndStatusOrderByIdAsc(
                 company.getId(), batch.getId(), ApplicationStatus.PENDING);
 
+        // Khóa trước toàn bộ vị trí liên quan theo thứ tự ID tăng dần để chống Race Condition & deadlock
+        List<Long> sortedPositionIds = pendingList.stream()
+                .map(a -> a.getPosition().getId())
+                .distinct()
+                .sorted()
+                .toList();
+        Map<Long, InternshipPosition> lockedPositions = new java.util.HashMap<>();
+        for (Long posId : sortedPositionIds) {
+            positionRepository.findByIdForUpdate(posId).ifPresent(p -> lockedPositions.put(posId, p));
+        }
+
         int count = 0;
         for (Application app : pendingList) {
+            InternshipPosition lockedPos = lockedPositions.getOrDefault(app.getPosition().getId(), app.getPosition());
             long approvedCount = applicationRepository.countByPositionIdAndStatus(
-                    app.getPosition().getId(), ApplicationStatus.APPROVED);
-            if (approvedCount < app.getPosition().getQuota()) {
+                    lockedPos.getId(), ApplicationStatus.APPROVED);
+            if (approvedCount < lockedPos.getQuota()) {
                 app.setStatus(ApplicationStatus.APPROVED);
                 app.setReviewedAt(LocalDateTime.now());
-                applicationRepository.save(app);
+                applicationRepository.saveAndFlush(app);
                 if (app.getStudent().getInternStatus() == InternStatus.NOT_STARTED) {
                     app.getStudent().setInternStatus(InternStatus.IN_PROGRESS);
                     studentRepository.save(app.getStudent());
@@ -218,7 +233,7 @@ public class ApplicationService {
                 notificationService.notifyUser(
                         app.getStudent().getUser(),
                         "Doanh nghiệp đã duyệt hồ sơ thực tập",
-                        company.getName() + " đã tiếp nhận bạn vào vị trí \"" + app.getPosition().getTitle() + "\".",
+                        company.getName() + " đã tiếp nhận bạn vào vị trí \"" + lockedPos.getTitle() + "\".",
                         NotificationType.APPROVAL
                 );
                 count++;

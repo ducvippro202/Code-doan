@@ -1,5 +1,7 @@
 package vn.edu.tlu.gims.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -34,6 +36,7 @@ import java.util.*;
 @Service
 public class TaskSubmissionService {
 
+    private static final Logger log = LoggerFactory.getLogger(TaskSubmissionService.class);
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
             "pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "dwg", "zip", "rar", "png", "jpg", "jpeg", "txt"
@@ -48,6 +51,7 @@ public class TaskSubmissionService {
     private final InternshipPositionRepository positionRepository;
     private final BatchService batchService;
     private final NotificationService notificationService;
+    private final FileSignatureValidator fileSignatureValidator;
 
     public TaskSubmissionService(
             @Value("${app.upload-dir:./uploads}") String uploadDir,
@@ -58,7 +62,8 @@ public class TaskSubmissionService {
             ApplicationRepository applicationRepository,
             InternshipPositionRepository positionRepository,
             BatchService batchService,
-            NotificationService notificationService
+            NotificationService notificationService,
+            FileSignatureValidator fileSignatureValidator
     ) {
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
         this.taskRepository = taskRepository;
@@ -69,6 +74,7 @@ public class TaskSubmissionService {
         this.positionRepository = positionRepository;
         this.batchService = batchService;
         this.notificationService = notificationService;
+        this.fileSignatureValidator = fileSignatureValidator;
     }
 
     @Transactional(readOnly = true)
@@ -218,6 +224,8 @@ public class TaskSubmissionService {
         if (!ALLOWED_EXTENSIONS.contains(ext)) {
             throw new BusinessException("Định dạng tệp không được hỗ trợ (." + ext + "). Chấp nhận: PDF, DOCX, PPTX, XLSX, DWG, ZIP, RAR, PNG, JPG.");
         }
+        // Kiểm tra Magic Bytes đầu tệp (chặn .exe/script đổi đuôi giả danh)
+        fileSignatureValidator.validate(file, ext);
 
         String storedFileName = UUID.randomUUID() + "_" + originalName;
         Path targetPath = uploadRoot.resolve(storedFileName).normalize();
@@ -232,18 +240,32 @@ public class TaskSubmissionService {
             throw new BusinessException("Không thể lưu tệp báo cáo, vui lòng thử lại");
         }
 
-        Submission submission = submissionRepository.findByTaskIdAndStudentId(task.getId(), student.getId())
-                .orElseGet(Submission::new);
+        Optional<Submission> existingOpt = submissionRepository.findByTaskIdAndStudentId(task.getId(), student.getId());
+        String previousFilePath = existingOpt.map(Submission::getFilePath).orElse(null);
+
+        Submission submission = existingOpt.orElseGet(Submission::new);
         submission.setTask(task);
         submission.setStudent(student);
         submission.setFileName(originalName);
-        submission.setFilePath("uploads/" + storedFileName);
+        String newFilePath = "uploads/" + storedFileName;
+        submission.setFilePath(newFilePath);
         submission.setStudentNote(studentNote != null ? studentNote.trim() : "");
         submission.setSubmittedAt(LocalDateTime.now());
         submission.setStatus(LocalDate.now().isAfter(task.getDeadline())
                 ? SubmissionStatus.LATE : SubmissionStatus.SUBMITTED);
 
-        return SubmissionDto.fromEntity(submissionRepository.save(submission));
+        Submission saved;
+        try {
+            saved = submissionRepository.saveAndFlush(submission);
+        } catch (RuntimeException ex) {
+            deleteStoredFileQuietly(newFilePath);
+            throw ex;
+        }
+
+        if (previousFilePath != null && !previousFilePath.equals(newFilePath)) {
+            deleteStoredFileQuietly(previousFilePath);
+        }
+        return SubmissionDto.fromEntity(saved);
     }
 
     @Transactional
@@ -337,6 +359,21 @@ public class TaskSubmissionService {
             }
         } else if (task.getStatus() == null) {
             task.setStatus(TaskStatus.OPEN);
+        }
+    }
+
+    private void deleteStoredFileQuietly(String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            return;
+        }
+        try {
+            String storedRel = filePath.replaceFirst("^uploads[/\\\\]", "");
+            Path resolved = uploadRoot.resolve(storedRel).normalize();
+            if (resolved.startsWith(uploadRoot)) {
+                Files.deleteIfExists(resolved);
+            }
+        } catch (IOException ex) {
+            log.warn("Không thể xóa tệp bài nộp cũ {}: {}", filePath, ex.getMessage());
         }
     }
 

@@ -175,8 +175,8 @@ export default function PortalLayout() {
     }
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/dang-nhap', { replace: true });
   };
 

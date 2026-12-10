@@ -1,13 +1,16 @@
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
 
 spring:
   application:
     name: gims-backend
+  config:
+    # Tự động nạp biến môi trường từ tệp .env cục bộ nếu có (tệp .env đã nằm trong .gitignore)
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
   datasource:
-    url: jdbc:mysql://localhost:3306/gims_db?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh
-    username: root
-    password: "123456"
+    url: ${DB_URL:jdbc:mysql://localhost:3306/gims_db?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
@@ -23,10 +26,15 @@ spring:
 
 app:
   jwt:
-    # Khóa ký HS256 >= 32 bytes (có thể ghi đè qua biến môi trường GIMS_JWT_SECRET)
-    secret: ${GIMS_JWT_SECRET:TLU-GIMS-2026-Graduation-Internship-Management-Secret-Key-256bit!}
-    expiration-ms: 86400000 # 24 giờ
+    # Bắt buộc cấu hình khóa HS256 >= 32 bytes qua biến môi trường GIMS_JWT_SECRET hoặc tệp .env
+    secret: ${GIMS_JWT_SECRET:}
+    expiration-ms: ${GIMS_JWT_EXPIRATION_MS:86400000} # 24 giờ
+  security:
+    login-rate-limit:
+      max-attempts-per-account: ${LOGIN_RATE_LIMIT_MAX_ACCOUNT:5}
+      max-attempts-per-ip: ${LOGIN_RATE_LIMIT_MAX_IP:20}
+      window-seconds: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:300}
   cors:
-    allowed-origins: http://localhost:5173,http://127.0.0.1:5173
-  upload-dir: ./uploads
-  seed-demo-data: true
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  seed-demo-data: ${SEED_DEMO_DATA:true}

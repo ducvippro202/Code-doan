@@ -12,6 +12,7 @@ USE gims_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS revoked_tokens;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS evaluations;
 DROP TABLE IF EXISTS submissions;
@@ -126,6 +127,7 @@ CREATE TABLE internship_positions (
     requirements_text TEXT NULL COMMENT 'Mỗi dòng 1 yêu cầu',
     submitted_date DATE NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    version BIGINT NOT NULL DEFAULT 0,
     CONSTRAINT fk_positions_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE,
     CONSTRAINT fk_positions_batch FOREIGN KEY (batch_id) REFERENCES internship_batches(id) ON DELETE CASCADE,
     CONSTRAINT fk_positions_major FOREIGN KEY (major_id) REFERENCES majors(id)
@@ -219,4 +221,13 @@ CREATE TABLE notifications (
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. Bảng danh sách JWT đã thu hồi (Blacklist khi đăng xuất)
+CREATE TABLE revoked_tokens (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    token_id VARCHAR(64) NOT NULL UNIQUE,
+    expires_at TIMESTAMP NOT NULL,
+    revoked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_revoked_tokens_expires (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

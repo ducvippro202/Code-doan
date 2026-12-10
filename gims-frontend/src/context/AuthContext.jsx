@@ -88,8 +88,16 @@ export function AuthProvider({ children }) {
     return profile;
   }, []);
 
-  const logout = useCallback(() => {
-    clearSession();
+  const logout = useCallback(async () => {
+    try {
+      if (localStorage.getItem(TOKEN_STORAGE_KEY)) {
+        await authApi.logout();
+      }
+    } catch {
+      // Bỏ qua lỗi mạng/token đã hết hạn để luôn dọn phiên phía client
+    } finally {
+      clearSession();
+    }
   }, [clearSession]);
 
   return (

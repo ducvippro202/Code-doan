@@ -21,10 +21,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private final JwtService jwtService;
+    private final TokenRevocationService tokenRevocationService;
     private final GimsUserDetailsService userDetailsService;
 
-    public JwtAuthenticationFilter(JwtService jwtService, GimsUserDetailsService userDetailsService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            TokenRevocationService tokenRevocationService,
+            GimsUserDetailsService userDetailsService
+    ) {
         this.jwtService = jwtService;
+        this.tokenRevocationService = tokenRevocationService;
         this.userDetailsService = userDetailsService;
     }
 
@@ -39,9 +45,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7);
             try {
                 if (SecurityContextHolder.getContext().getAuthentication() == null) {
-                    String username = jwtService.extractValidUsername(token);
-                    if (username != null) {
-                        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                    JwtService.ParsedToken parsed = jwtService.parseValidToken(token);
+                    if (parsed != null && !tokenRevocationService.isRevoked(parsed.tokenId())) {
+                        UserDetails userDetails = userDetailsService.loadUserByUsername(parsed.username());
                         if (userDetails.isEnabled() && userDetails.isAccountNonLocked()) {
                             UsernamePasswordAuthenticationToken authentication =
                                     new UsernamePasswordAuthenticationToken(

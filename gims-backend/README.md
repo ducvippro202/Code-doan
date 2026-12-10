@@ -17,17 +17,24 @@ Hệ thống Quản lý bộ môn Thực tập tốt nghiệp (**GIMS**) — Tr�
 
 *(Backend tự động nạp dữ liệu khởi tạo vào CSDL trống thông qua `DataInitializer`, hoặc bạn có thể import thủ công `database/schema.sql` và `database/seed.sql` qua phpMyAdmin).*
 
-## Hướng dẫn chạy trên máy (XAMPP mặc định)
-1. Mở **XAMPP Control Panel** → nhấn **Start** dịch vụ **MySQL** (mặc định `localhost:3306`, user `root`, mật khẩu trống).
-2. Chạy Backend từ thư mục gốc `e:\Đồ án tốt nghiệp`:
-   ```powershell
-   mvn -f gims-backend/pom.xml spring-boot:run
+## Hướng dẫn cấu hình biến môi trường & chạy trên máy
+1. Sao chép tệp mẫu `.env.example` ở thư mục gốc thành `.env` và điền thông tin cục bộ (tệp `.env` đã nằm trong `.gitignore`, không commit lên Git):
+   ```properties
+   DB_USERNAME=root
+   DB_PASSWORD=123456
+   GIMS_JWT_SECRET=<chuỗi bí mật ngẫu nhiên tối thiểu 32 ký tự>
    ```
-3. Chạy Frontend ReactJS:
+2. Đảm bảo dịch vụ **MySQL** (`localhost:3306`) đang chạy.
+3. Chạy Backend từ thư mục `gims-backend` (khuyến nghị đóng gói JAR nếu đường dẫn có dấu tiếng Việt trên Windows):
+   ```powershell
+   mvn package -DskipTests
+   java -jar target\gims-backend-1.0.0.jar
+   ```
+4. Chạy Frontend ReactJS:
    ```powershell
    npm --prefix gims-frontend run dev
    ```
-4. Truy cập `http://localhost:5173` (Vite tự proxy `/api` sang `http://localhost:8080`).
+5. Truy cập `http://localhost:5173` (Vite tự proxy `/api` sang `http://localhost:8080`).
 
 ## Chạy kiểm thử tự động (không cần bật MySQL)
 ```powershell

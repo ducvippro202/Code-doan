@@ -72,6 +72,10 @@ public class InternshipPosition {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Version
+    @Column(name = "version")
+    private Long version = 0L;
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {
@@ -140,4 +144,7 @@ public class InternshipPosition {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 }

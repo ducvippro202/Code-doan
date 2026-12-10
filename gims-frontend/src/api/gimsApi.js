@@ -16,6 +16,7 @@ async function downloadBinaryFile(url, fallbackFileName) {
 
 export const authApi = {
   login: (payload) => unwrap(axiosClient.post('/auth/login', payload)),
+  logout: () => unwrap(axiosClient.post('/auth/logout')),
   me: () => unwrap(axiosClient.get('/auth/me')),
   changePassword: (payload) => unwrap(axiosClient.post('/auth/change-password', payload)),
 };

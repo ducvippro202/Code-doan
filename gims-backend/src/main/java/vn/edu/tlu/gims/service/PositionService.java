@@ -138,7 +138,13 @@ public class PositionService {
 
     @Transactional
     public PositionDto updatePosition(Long companyUserId, Long positionId, PositionRequest req) {
-        InternshipPosition pos = getOwnedPosition(companyUserId, positionId);
+        Company company = companyRepository.findByUserId(companyUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
+        InternshipPosition pos = positionRepository.findByIdForUpdate(positionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí ID=" + positionId));
+        if (!pos.getCompany().getId().equals(company.getId())) {
+            throw new AccessDeniedException("Bạn không có quyền thao tác vị trí của doanh nghiệp khác");
+        }
         Major major = majorRepository.findById(req.getMajorId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên ngành ID=" + req.getMajorId()));
 

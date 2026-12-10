@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: ""
   datasource:
     url: jdbc:h2:mem:gims_test_db;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
     username: sa
@@ -10,5 +12,13 @@ spring:
     show-sql: false
 
 app:
+  jwt:
+    secret: GIMS-TEST-ONLY-HS256-SECRET-KEY-FOR-AUTOMATED-JUNIT-TESTS-2026!!
+    expiration-ms: 3600000
+  security:
+    login-rate-limit:
+      max-attempts-per-account: 5
+      max-attempts-per-ip: 20
+      window-seconds: 300
   upload-dir: ./target/test-uploads
   seed-demo-data: true

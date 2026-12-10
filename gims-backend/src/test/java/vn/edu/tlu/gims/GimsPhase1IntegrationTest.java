@@ -3,8 +3,10 @@ package vn.edu.tlu.gims;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -17,6 +19,7 @@ import vn.edu.tlu.gims.entity.Company;
 import vn.edu.tlu.gims.entity.InternshipBatch;
 import vn.edu.tlu.gims.entity.InternshipPosition;
 import vn.edu.tlu.gims.entity.Major;
+import vn.edu.tlu.gims.entity.Submission;
 import vn.edu.tlu.gims.entity.Task;
 import vn.edu.tlu.gims.entity.enums.BatchStatus;
 import vn.edu.tlu.gims.entity.enums.PositionStatus;
@@ -24,16 +27,22 @@ import vn.edu.tlu.gims.repository.CompanyRepository;
 import vn.edu.tlu.gims.repository.InternshipBatchRepository;
 import vn.edu.tlu.gims.repository.InternshipPositionRepository;
 import vn.edu.tlu.gims.repository.MajorRepository;
+import vn.edu.tlu.gims.repository.SubmissionRepository;
 import vn.edu.tlu.gims.repository.TaskRepository;
+import vn.edu.tlu.gims.security.LoginRateLimitService;
 import vn.edu.tlu.gims.service.BatchSchedulerService;
 import vn.edu.tlu.gims.service.DeadlineReminderScheduler;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -70,6 +79,20 @@ class GimsPhase1IntegrationTest {
 
     @Autowired
     private DeadlineReminderScheduler deadlineReminderScheduler;
+
+    @Autowired
+    private SubmissionRepository submissionRepository;
+
+    @Autowired
+    private LoginRateLimitService loginRateLimitService;
+
+    @Value("${app.upload-dir:./target/test-uploads}")
+    private String uploadDir;
+
+    @BeforeEach
+    void resetRateLimitState() {
+        loginRateLimitService.clearAll();
+    }
 
     private String loginAndGetToken(String username, String password, String role) throws Exception {
         String body = """
@@ -270,7 +293,8 @@ class GimsPhase1IntegrationTest {
                 .andExpect(jsonPath("$.data.length()", greaterThanOrEqualTo(6)));
 
         MockMultipartFile file = new MockMultipartFile(
-                "file", "BaoCaoTuan3_TranThiHuong.pdf", "application/pdf", "Noi dung bao cao PDF".getBytes()
+                "file", "BaoCaoTuan3_TranThiHuong.pdf", "application/pdf",
+                "%PDF-1.4\nNoi dung bao cao PDF hop le".getBytes(StandardCharsets.UTF_8)
         );
         MvcResult subRes = mockMvc.perform(multipart("/api/submissions/task/" + taskId)
                         .file(file)
@@ -1139,5 +1163,110 @@ class GimsPhase1IntegrationTest {
         mockMvc.perform(get("/api/submissions/1/download")
                         .header("Authorization", "Bearer " + svAnToken))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void testUploadMagicBytesValidationAndOldFileCleanup() throws Exception {
+        String svHuongToken = loginAndGetToken("tranthihuong", "sinhvien123", "SINHVIEN");
+        Path uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
+
+        // 1. Giả mạo .exe (header MZ) đổi đuôi sang .pdf -> bị chặn 400
+        byte[] fakeExeBytes = new byte[]{0x4D, 0x5A, (byte) 0x90, 0x00, 0x03, 0x00, 0x00, 0x00};
+        MockMultipartFile exeAsPdf = new MockMultipartFile(
+                "file", "virus_gia_mao.pdf", "application/pdf", fakeExeBytes
+        );
+        mockMvc.perform(multipart("/api/submissions/task/3")
+                        .file(exeAsPdf)
+                        .header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isBadRequest());
+
+        // 2. Tệp text thuần đổi đuôi sang .pdf (thiếu magic bytes %PDF-) -> bị chặn 400
+        MockMultipartFile textAsPdf = new MockMultipartFile(
+                "file", "plain_text.pdf", "application/pdf", "Day khong phai file PDF".getBytes(StandardCharsets.UTF_8)
+        );
+        mockMvc.perform(multipart("/api/submissions/task/3")
+                        .file(textAsPdf)
+                        .header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isBadRequest());
+
+        // 3. Tệp PDF hợp lệ lần 1 -> 200 OK và tệp tồn tại trên đĩa
+        MockMultipartFile pdf1 = new MockMultipartFile(
+                "file", "BaoCaoLan1.pdf", "application/pdf",
+                "%PDF-1.4\nNoi dung lan 1".getBytes(StandardCharsets.UTF_8)
+        );
+        MvcResult res1 = mockMvc.perform(multipart("/api/submissions/task/3")
+                        .file(pdf1)
+                        .param("studentNote", "Nộp lần 1")
+                        .header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long subId = objectMapper.readTree(res1.getResponse().getContentAsString()).path("data").path("id").asLong();
+        Submission subAfter1 = submissionRepository.findById(subId).orElseThrow();
+        Path firstPhysicalFile = uploadRoot.resolve(subAfter1.getFilePath().replaceFirst("^uploads[/\\\\]", "")).normalize();
+        assertTrue(Files.exists(firstPhysicalFile));
+
+        // 4. Nộp lại tệp PDF hợp lệ lần 2 -> tệp cũ phải bị xóa khỏi đĩa, tệp mới tồn tại
+        MockMultipartFile pdf2 = new MockMultipartFile(
+                "file", "BaoCaoLan2.pdf", "application/pdf",
+                "%PDF-1.4\nNoi dung lan 2".getBytes(StandardCharsets.UTF_8)
+        );
+        mockMvc.perform(multipart("/api/submissions/task/3")
+                        .file(pdf2)
+                        .param("studentNote", "Nộp lại lần 2")
+                        .header("Authorization", "Bearer " + svHuongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fileName").value("BaoCaoLan2.pdf"));
+
+        Submission subAfter2 = submissionRepository.findById(subId).orElseThrow();
+        Path secondPhysicalFile = uploadRoot.resolve(subAfter2.getFilePath().replaceFirst("^uploads[/\\\\]", "")).normalize();
+        assertFalse(Files.exists(firstPhysicalFile), "Tệp bài nộp cũ phải được xóa khỏi ổ đĩa khi nộp lại");
+        assertTrue(Files.exists(secondPhysicalFile), "Tệp bài nộp mới phải tồn tại trên ổ đĩa");
+    }
+
+    @Test
+    void testJwtRevocationOnLogout() throws Exception {
+        String token = loginAndGetToken("tranthihuong", "sinhvien123", "SINHVIEN");
+
+        // Trước khi đăng xuất: token gọi /api/auth/me hợp lệ
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        // Gọi đăng xuất thu hồi JWT
+        mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        // Dùng lại chính JWT cũ sau khi logout -> 401 Unauthorized
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+
+        // Đăng nhập lại phát hành token mới (jti mới) -> hoạt động bình thường
+        String newToken = loginAndGetToken("tranthihuong", "sinhvien123", "SINHVIEN");
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + newToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void testLoginRateLimitingBlocksBruteForce() throws Exception {
+        String wrongBody = "{\"username\":\"tranthihuong\",\"password\":\"saimatkhau\",\"role\":\"SINHVIEN\"}";
+
+        // 5 lần đăng nhập sai liên tiếp -> 401 Unauthorized
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(wrongBody))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        // Lần thứ 6 (kể cả gửi đúng mật khẩu) -> bị chặn 429 Too Many Requests kèm header Retry-After
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"tranthihuong\",\"password\":\"sinhvien123\",\"role\":\"SINHVIEN\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.success").value(false));
+
+        // Tài khoản khác vẫn đăng nhập bình thường (không bị khóa oan theo tài khoản khác)
+        loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
     }
 }

@@ -351,7 +351,8 @@ public class DataInitializer implements CommandLineRunner {
                     );
                     Files.write(target, pdfBytes);
                 } else {
-                    String content = "GIMS DEMO FILE PLACEHOLDER\n"
+                    String prefix = lower.endsWith(".dwg") ? "AC1032\n" : "";
+                    String content = prefix + "GIMS DEMO FILE PLACEHOLDER\n"
                             + "File: " + sub.getFileName() + "\n"
                             + "Task: " + (sub.getTask() != null ? sub.getTask().getTitle() : "") + "\n"
                             + "Student: " + (sub.getStudent() != null ? sub.getStudent().getStudentCode() : "") + "\n"
