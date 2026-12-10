@@ -141,7 +141,7 @@ export default function DangNhapPage() {
           </div>
         </form>
 
-        <p className="login-copyright">2026 © Đại học Thủy Lợi</p>
+        <p className="login-copyright">{new Date().getFullYear()} © Đại học Thủy Lợi</p>
       </section>
     </main>
   );

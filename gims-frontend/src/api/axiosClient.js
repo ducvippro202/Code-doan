@@ -30,14 +30,59 @@ axiosClient.interceptors.response.use(
   }
 );
 
+const BACKEND_UNREACHABLE_MSG =
+  'Không thể kết nối tới máy chủ Backend (http://localhost:8080). Hãy chắc chắn Spring Boot và MySQL đang chạy.';
+
 export function getApiErrorMessage(error, fallback = 'Không thể kết nối đến máy chủ Backend') {
-  if (error?.response?.data?.message) {
-    return error.response.data.message;
+  const backendMsg = error?.response?.data?.message;
+  if (typeof backendMsg === 'string' && backendMsg.trim()) {
+    return backendMsg.trim();
   }
+
+  if (error?.code === 'ECONNABORTED') {
+    return 'Yêu cầu quá thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.';
+  }
+
   if (error?.code === 'ERR_NETWORK' || !error?.response) {
-    return 'Không thể kết nối tới máy chủ Backend (http://localhost:8080). Hãy chắc chắn Spring Boot và MySQL đang chạy.';
+    return BACKEND_UNREACHABLE_MSG;
   }
-  return error?.message || fallback;
+
+  const status = error.response.status;
+  if (status === 502 || status === 503 || status === 504) {
+    return `${BACKEND_UNREACHABLE_MSG} (HTTP ${status})`;
+  }
+  if (status === 500) {
+    // Khi Backend tắt, Vite dev proxy thường trả HTTP 500 với body rỗng hoặc chuỗi text thô
+    const rawData = error.response.data;
+    const isEmptyOrRawProxyError =
+      !rawData ||
+      typeof rawData === 'string' ||
+      (typeof rawData === 'object' && !rawData.timestamp);
+    if (isEmptyOrRawProxyError) {
+      return `${BACKEND_UNREACHABLE_MSG} (HTTP 500)`;
+    }
+    return 'Máy chủ gặp lỗi nội bộ khi xử lý yêu cầu (HTTP 500). Vui lòng thử lại sau.';
+  }
+  if (status === 400) {
+    return 'Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại thông tin đã nhập.';
+  }
+  if (status === 401) {
+    return 'Phiên đăng nhập đã hết hạn hoặc thông tin xác thực không đúng. Vui lòng đăng nhập lại.';
+  }
+  if (status === 403) {
+    return 'Bạn không có quyền thực hiện thao tác này.';
+  }
+  if (status === 404) {
+    return 'Không tìm thấy tài nguyên hoặc dữ liệu yêu cầu trên máy chủ (HTTP 404).';
+  }
+  if (status === 429) {
+    return 'Bạn thao tác quá nhiều lần trong thời gian ngắn. Vui lòng thử lại sau ít phút.';
+  }
+  if (status >= 500) {
+    return `Máy chủ gặp sự cố (HTTP ${status}). Vui lòng thử lại sau.`;
+  }
+
+  return fallback;
 }
 
 export default axiosClient;

@@ -61,7 +61,7 @@ export default function DateInput({
       setText(isoToVnDate(iso));
       onChange(iso);
     } else {
-      setLocalError('Ngày không hợp lệ (ví dụ: 15/01/2026)');
+      setLocalError(`Ngày không hợp lệ (ví dụ: 15/01/${new Date().getFullYear()})`);
       onChange('');
     }
   };

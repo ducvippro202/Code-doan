@@ -8,7 +8,7 @@ import { CalendarIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 import { useToast } from '../../context/ToastContext';
-import { formatDateVN, getOffsetIsoDate } from '../../utils/helpers';
+import { formatDateVN, getAcademicYearLabel, getOffsetIsoDate } from '../../utils/helpers';
 
 function getDefaultBatchForm() {
   return {
@@ -468,7 +468,7 @@ export default function DotDangKyPage() {
             <input
               id="batch-name"
               className="form-input"
-              placeholder="Ví dụ: Đợt thực tập tốt nghiệp Học kỳ I, 2026–2027"
+              placeholder={`Ví dụ: Đợt thực tập tốt nghiệp Học kỳ I, ${getAcademicYearLabel()}`}
               value={form.name}
               aria-required="true"
               onChange={(e) => {
@@ -486,7 +486,7 @@ export default function DotDangKyPage() {
             <input
               id="batch-short"
               className="form-input"
-              placeholder="HK II, 2025–2026"
+              placeholder={`HK II, ${getAcademicYearLabel()}`}
               value={form.shortName}
               onChange={(e) => setForm({ ...form, shortName: e.target.value })}
             />

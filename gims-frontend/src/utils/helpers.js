@@ -44,6 +44,13 @@ export function getOffsetIsoDate(offsetDays = 0) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+export function getAcademicYearLabel(baseDate = new Date()) {
+  const year = baseDate.getFullYear();
+  const month = baseDate.getMonth() + 1;
+  const startYear = month >= 8 ? year : year - 1;
+  return `${startYear}–${startYear + 1}`;
+}
+
 export function formatDateVN(isoDate) {
   if (!isoDate) return '—';
   return isoToVnDate(isoDate) || '—';

@@ -862,6 +862,69 @@
   opacity: 0.6;
 }
 
+/* Error Boundary Fallback */
+.error-boundary-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--gims-space-6);
+  background: var(--gims-bg-page);
+}
+
+.error-boundary-card {
+  width: 100%;
+  max-width: 520px;
+  padding: var(--gims-space-7);
+  background: var(--gims-bg-card);
+  border: 1px solid var(--gims-border-default);
+  border-radius: var(--gims-radius-lg);
+  box-shadow: var(--gims-shadow-md);
+}
+
+.error-boundary-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: var(--gims-radius-pill);
+  background: var(--gims-status-error-bg);
+  border: 1px solid var(--gims-status-error-border);
+  color: var(--gims-status-error-text);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: var(--gims-space-3);
+}
+
+.error-boundary-title {
+  margin: 0 0 var(--gims-space-2);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--gims-text-primary);
+}
+
+.error-boundary-desc {
+  margin: 0 0 var(--gims-space-4);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--gims-text-secondary);
+}
+
+.error-boundary-detail {
+  padding: var(--gims-space-3);
+  margin-bottom: var(--gims-space-5);
+  border-radius: var(--gims-radius-sm);
+  background: var(--gims-bg-surface);
+  border: 1px solid var(--gims-border-subtle);
+  color: var(--gims-text-secondary);
+  font-size: 12px;
+  word-break: break-word;
+}
+
+.error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gims-space-2);
+}
+
 @media (max-width: 900px) {
   .metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
