@@ -1,61 +1,92 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { getApiErrorMessage } from '../../api/axiosClient';
 import { applicationApi, batchApi, positionApi } from '../../api/gimsApi';
 import EmptyState from '../../components/EmptyState';
 import { CheckCircleIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
+import Pagination from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
 import { useToast } from '../../context/ToastContext';
 import { formatDateVN } from '../../utils/helpers';
+
+const PAGE_SIZE = 10;
 
 export default function DuyetDangKyPage() {
   const { showToast } = useToast();
 
   const [activeBatch, setActiveBatch] = useState(null);
   const [positions, setPositions] = useState([]);
-  const [applications, setApplications] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [pageData, setPageData] = useState({
+    content: [],
+    page: 0,
+    size: PAGE_SIZE,
+    totalElements: 0,
+    totalPages: 0,
+  });
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [busyId, setBusyId] = useState(null);
 
   const [filterPosition, setFilterPosition] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [page, setPage] = useState(0);
   const [detailApp, setDetailApp] = useState(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadMeta = useCallback(async () => {
+    const [batchData, posList] = await Promise.all([
+      batchApi.getActive().catch(() => null),
+      positionApi.getMyCompany(),
+    ]);
+    setActiveBatch(batchData);
+    setPositions(Array.isArray(posList) ? posList.filter((p) => p.status === 'APPROVED') : []);
+  }, []);
+
+  const loadApplicationsPage = useCallback(async () => {
+    setTableLoading(true);
     setErrorMsg('');
     try {
-      const [batchData, posList, appList] = await Promise.all([
-        batchApi.getActive().catch(() => null),
-        positionApi.getMyCompany(),
-        applicationApi.getCompany(),
-      ]);
-      setActiveBatch(batchData);
-      setPositions(Array.isArray(posList) ? posList.filter((p) => p.status === 'APPROVED') : []);
-      setApplications(Array.isArray(appList) ? appList : []);
+      const params = { page, size: PAGE_SIZE };
+      if (filterPosition !== 'ALL') params.positionId = Number(filterPosition);
+      if (filterStatus !== 'ALL') params.status = filterStatus;
+
+      const paged = await applicationApi.getCompanyPaged(params);
+      setPageData({
+        content: Array.isArray(paged?.content) ? paged.content : [],
+        page: paged?.page ?? page,
+        size: paged?.size ?? PAGE_SIZE,
+        totalElements: paged?.totalElements ?? 0,
+        totalPages: paged?.totalPages ?? 0,
+      });
     } catch (error) {
       setErrorMsg(getApiErrorMessage(error));
     } finally {
-      setLoading(false);
+      setTableLoading(false);
+      setInitialLoading(false);
     }
-  }, []);
+  }, [page, filterPosition, filterStatus]);
+
+  const loadData = useCallback(async () => {
+    setErrorMsg('');
+    try {
+      await Promise.all([loadMeta(), loadApplicationsPage()]);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+      setInitialLoading(false);
+    }
+  }, [loadMeta, loadApplicationsPage]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadMeta().catch((error) => setErrorMsg(getApiErrorMessage(error)));
+  }, [loadMeta]);
+
+  useEffect(() => {
+    loadApplicationsPage();
+  }, [loadApplicationsPage]);
 
   const isRegistrationOpen = activeBatch?.status === 'OPEN';
-
-  const filteredApplications = useMemo(() => {
-    return applications.filter((app) => {
-      const matchPos = filterPosition === 'ALL' || String(app.positionId) === filterPosition;
-      const matchStatus = filterStatus === 'ALL' || app.status === filterStatus;
-      return matchPos && matchStatus;
-    });
-  }, [applications, filterPosition, filterStatus]);
-
-  const pendingCount = applications.filter((a) => a.status === 'PENDING').length;
+  const applications = pageData.content;
+  const pendingCount = positions.reduce((sum, p) => sum + (Number(p.pendingCount) || 0), 0);
 
   const handleReview = async (app, approve) => {
     setBusyId(app.id);
@@ -92,7 +123,7 @@ export default function DuyetDangKyPage() {
     }
   };
 
-  if (loading) {
+  if (initialLoading) {
     return (
       <div className="page-state-card" role="status">
         Đang tải danh sách đăng ký thực tập...
@@ -199,7 +230,10 @@ export default function DuyetDangKyPage() {
             style={{ width: '240px' }}
             aria-label="Lọc theo vị trí"
             value={filterPosition}
-            onChange={(e) => setFilterPosition(e.target.value)}
+            onChange={(e) => {
+              setFilterPosition(e.target.value);
+              setPage(0);
+            }}
           >
             <option value="ALL">Tất cả vị trí</option>
             {positions.map((pos) => (
@@ -214,7 +248,10 @@ export default function DuyetDangKyPage() {
             style={{ width: '180px' }}
             aria-label="Lọc theo trạng thái"
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
+            onChange={(e) => {
+              setFilterStatus(e.target.value);
+              setPage(0);
+            }}
           >
             <option value="ALL">Mọi trạng thái</option>
             <option value="PENDING">Chờ duyệt</option>
@@ -222,30 +259,31 @@ export default function DuyetDangKyPage() {
             <option value="REJECTED">Từ chối</option>
           </select>
         </div>
-        <span className="text-muted">{filteredApplications.length} hồ sơ</span>
+        <span className="text-muted">{pageData.totalElements} hồ sơ</span>
       </div>
 
-      {filteredApplications.length === 0 ? (
+      {applications.length === 0 ? (
         <EmptyState
           icon={<CheckCircleIcon size={22} />}
           title="Chưa có hồ sơ đăng ký nào"
           description="Khi sinh viên đăng ký vào các vị trí của doanh nghiệp, hồ sơ sẽ hiển thị tại đây."
         />
       ) : (
-        <div className="table-container">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Sinh viên</th>
-                <th scope="col">Vị trí đăng ký</th>
-                <th scope="col">Ngày ĐK</th>
-                <th scope="col">GPA</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredApplications.map((app) => (
+        <div className={`table-loading-wrap ${tableLoading ? 'is-loading' : ''}`}>
+          <div className="table-container">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Sinh viên</th>
+                  <th scope="col">Vị trí đăng ký</th>
+                  <th scope="col">Ngày ĐK</th>
+                  <th scope="col">GPA</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {applications.map((app) => (
                 <tr key={app.id}>
                   <td>
                     <div className="font-semibold text-primary">{app.studentName}</div>
@@ -306,9 +344,19 @@ export default function DuyetDangKyPage() {
                     </div>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={pageData.page}
+            size={pageData.size}
+            totalElements={pageData.totalElements}
+            totalPages={pageData.totalPages}
+            onPageChange={setPage}
+            itemLabel="hồ sơ"
+            loading={tableLoading}
+          />
         </div>
       )}
 

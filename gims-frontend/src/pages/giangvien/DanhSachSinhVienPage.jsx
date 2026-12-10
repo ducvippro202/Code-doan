@@ -3,46 +3,105 @@ import { useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../../api/axiosClient';
 import { applicationApi, majorApi, studentApi } from '../../api/gimsApi';
 import Modal from '../../components/Modal';
+import Pagination from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
 import { useToast } from '../../context/ToastContext';
+
+const PAGE_SIZE = 10;
 
 export default function DanhSachSinhVienPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const [students, setStudents] = useState([]);
+  const [allStudentsForStats, setAllStudentsForStats] = useState([]);
+  const [pageData, setPageData] = useState({
+    content: [],
+    page: 0,
+    size: PAGE_SIZE,
+    totalElements: 0,
+    totalPages: 0,
+  });
   const [majors, setMajors] = useState([]);
   const [lecturers, setLecturers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [majorFilter, setMajorFilter] = useState('ALL');
+  const [page, setPage] = useState(0);
   const [detailStudent, setDetailStudent] = useState(null);
   const [selectedLecturerId, setSelectedLecturerId] = useState('');
   const [selectedInternStatus, setSelectedInternStatus] = useState('');
   const [savingDetail, setSavingDetail] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const loadReferenceData = useCallback(async () => {
+    const [svList, majorList, lecturerList] = await Promise.all([
+      studentApi.getAll(),
+      majorApi.getAll(),
+      studentApi.getLecturers().catch(() => []),
+    ]);
+    setAllStudentsForStats(Array.isArray(svList) ? svList : []);
+    setMajors(Array.isArray(majorList) ? majorList : []);
+    setLecturers(Array.isArray(lecturerList) ? lecturerList : []);
+  }, []);
+
+  const loadPage = useCallback(async () => {
+    setTableLoading(true);
     setErrorMsg('');
     try {
-      const [svList, majorList, lecturerList] = await Promise.all([
-        studentApi.getAll(),
-        majorApi.getAll(),
-        studentApi.getLecturers().catch(() => []),
-      ]);
-      const safeSv = Array.isArray(svList) ? svList : [];
-      setStudents(safeSv);
-      setMajors(Array.isArray(majorList) ? majorList : []);
-      setLecturers(Array.isArray(lecturerList) ? lecturerList : []);
-      setDetailStudent((prev) => (prev ? safeSv.find((s) => s.id === prev.id) || null : null));
+      const params = {
+        page,
+        size: PAGE_SIZE,
+      };
+      if (debouncedSearch) params.keyword = debouncedSearch;
+      if (majorFilter !== 'ALL') params.majorId = Number(majorFilter);
+
+      const paged = await studentApi.getPaged(params);
+      const nextContent = Array.isArray(paged?.content) ? paged.content : [];
+      setPageData({
+        content: nextContent,
+        page: paged?.page ?? page,
+        size: paged?.size ?? PAGE_SIZE,
+        totalElements: paged?.totalElements ?? 0,
+        totalPages: paged?.totalPages ?? 0,
+      });
+      setDetailStudent((prev) => (prev ? nextContent.find((s) => s.id === prev.id) || prev : null));
     } catch (error) {
       setErrorMsg(getApiErrorMessage(error));
     } finally {
-      setLoading(false);
+      setTableLoading(false);
+      setInitialLoading(false);
     }
-  }, []);
+  }, [page, debouncedSearch, majorFilter]);
+
+  const loadData = useCallback(async () => {
+    setErrorMsg('');
+    try {
+      await Promise.all([loadReferenceData(), loadPage()]);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+      setInitialLoading(false);
+    }
+  }, [loadReferenceData, loadPage]);
+
+  useEffect(() => {
+    loadReferenceData().catch((error) => {
+      setErrorMsg(getApiErrorMessage(error));
+    });
+  }, [loadReferenceData]);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
 
   const openDetailModal = (sv) => {
     setDetailStudent(sv);
@@ -69,7 +128,11 @@ export default function DanhSachSinhVienPage() {
     setSavingDetail(true);
     try {
       const updated = await studentApi.updateInternStatus(detailStudent.id, selectedInternStatus);
-      setStudents((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      setPageData((prev) => ({
+        ...prev,
+        content: prev.content.map((s) => (s.id === updated.id ? updated : s)),
+      }));
+      setAllStudentsForStats((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
       setDetailStudent(updated);
       showToast(`Đã cập nhật trạng thái thực tập cho ${detailStudent.name}`, 'success');
     } catch (error) {
@@ -79,34 +142,19 @@ export default function DanhSachSinhVienPage() {
     }
   };
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
   const stats = useMemo(() => {
-    const total = students.length;
-    const active = students.filter((s) => s.internStatus === 'IN_PROGRESS').length;
-    const attention = students.filter((s) => s.internStatus === 'NEEDS_ATTENTION').length;
-    const graded = students.filter(
+    const total = allStudentsForStats.length;
+    const active = allStudentsForStats.filter((s) => s.internStatus === 'IN_PROGRESS').length;
+    const attention = allStudentsForStats.filter((s) => s.internStatus === 'NEEDS_ATTENTION').length;
+    const graded = allStudentsForStats.filter(
       (s) => s.lecturerScore !== null && s.lecturerScore !== undefined
     ).length;
     return { total, active, attention, graded };
-  }, [students]);
+  }, [allStudentsForStats]);
 
-  const filteredStudents = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return students.filter((sv) => {
-      const matchMajor = majorFilter === 'ALL' || String(sv.majorId) === majorFilter;
-      const matchSearch =
-        !q ||
-        (sv.name || '').toLowerCase().includes(q) ||
-        (sv.studentCode || '').toLowerCase().includes(q) ||
-        (sv.companyShortName || '').toLowerCase().includes(q);
-      return matchMajor && matchSearch;
-    });
-  }, [students, search, majorFilter]);
+  const displayedStudents = pageData.content;
 
-  if (loading) {
+  if (initialLoading) {
     return (
       <div className="page-state-card" role="status">
         Đang tải danh sách sinh viên...
@@ -177,10 +225,13 @@ export default function DanhSachSinhVienPage() {
             <input
               type="search"
               className="form-input"
-              placeholder="Tìm theo tên, MSSV hoặc doanh nghiệp..."
-              aria-label="Tìm sinh viên theo tên hoặc MSSV"
+              placeholder="Tìm theo họ tên hoặc MSSV..."
+              aria-label="Tìm sinh viên theo họ tên hoặc MSSV"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(0);
+              }}
             />
           </div>
           <select
@@ -188,7 +239,10 @@ export default function DanhSachSinhVienPage() {
             style={{ width: '220px' }}
             aria-label="Lọc theo chuyên ngành"
             value={majorFilter}
-            onChange={(e) => setMajorFilter(e.target.value)}
+            onChange={(e) => {
+              setMajorFilter(e.target.value);
+              setPage(0);
+            }}
           >
             <option value="ALL">Tất cả chuyên ngành</option>
             {majors.map((m) => (
@@ -200,69 +254,89 @@ export default function DanhSachSinhVienPage() {
         </div>
       </div>
 
-      <div className="table-container">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Sinh viên</th>
-              <th scope="col">Chuyên ngành</th>
-              <th scope="col">Doanh nghiệp</th>
-              <th scope="col">Tiến độ</th>
-              <th scope="col">Trạng thái</th>
-              <th scope="col">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredStudents.map((sv) => (
-              <tr key={sv.id}>
-                <td>
-                  <div className="font-semibold text-primary">{sv.name}</div>
-                  <div className="text-muted" style={{ fontSize: '12px' }}>
-                    {sv.studentCode}
-                  </div>
-                </td>
-                <td>{sv.majorName}</td>
-                <td>
-                  <div className="font-semibold text-primary">
-                    {sv.companyShortName || 'Chưa có'}
-                  </div>
-                  <div className="text-muted" style={{ fontSize: '12px' }}>
-                    {sv.positionTitle || 'Chưa đăng ký'}
-                  </div>
-                </td>
-                <td style={{ minWidth: '150px' }}>
-                  <div className="bar-stat-head" style={{ fontSize: '12px', marginBottom: '4px' }}>
-                    <span className="font-semibold">{sv.progressPercent}%</span>
-                  </div>
-                  <div className="progress-track">
-                    <div
-                      className={`progress-fill ${
-                        sv.progressPercent < 30
-                          ? 'is-low'
-                          : sv.progressPercent >= 60
-                          ? 'is-high'
-                          : ''
-                      }`}
-                      style={{ width: `${sv.progressPercent}%` }}
-                    />
-                  </div>
-                </td>
-                <td>
-                  <StatusBadge domain="intern" status={sv.internStatus} />
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => openDetailModal(sv)}
-                  >
-                    Chi tiết
-                  </button>
-                </td>
+      <div className={`table-loading-wrap ${tableLoading ? 'is-loading' : ''}`}>
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Sinh viên</th>
+                <th scope="col">Chuyên ngành</th>
+                <th scope="col">Doanh nghiệp</th>
+                <th scope="col">Tiến độ</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Thao tác</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {displayedStudents.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center text-muted" style={{ padding: '24px' }}>
+                    Không tìm thấy sinh viên phù hợp với bộ lọc hiện tại.
+                  </td>
+                </tr>
+              ) : (
+                displayedStudents.map((sv) => (
+                  <tr key={sv.id}>
+                    <td>
+                      <div className="font-semibold text-primary">{sv.name}</div>
+                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                        {sv.studentCode}
+                      </div>
+                    </td>
+                    <td>{sv.majorName}</td>
+                    <td>
+                      <div className="font-semibold text-primary">
+                        {sv.companyShortName || 'Chưa có'}
+                      </div>
+                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                        {sv.positionTitle || 'Chưa đăng ký'}
+                      </div>
+                    </td>
+                    <td style={{ minWidth: '150px' }}>
+                      <div className="bar-stat-head" style={{ fontSize: '12px', marginBottom: '4px' }}>
+                        <span className="font-semibold">{sv.progressPercent}%</span>
+                      </div>
+                      <div className="progress-track">
+                        <div
+                          className={`progress-fill ${
+                            sv.progressPercent < 30
+                              ? 'is-low'
+                              : sv.progressPercent >= 60
+                              ? 'is-high'
+                              : ''
+                          }`}
+                          style={{ width: `${sv.progressPercent}%` }}
+                        />
+                      </div>
+                    </td>
+                    <td>
+                      <StatusBadge domain="intern" status={sv.internStatus} />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => openDetailModal(sv)}
+                      >
+                        Chi tiết
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <Pagination
+          page={pageData.page}
+          size={pageData.size}
+          totalElements={pageData.totalElements}
+          totalPages={pageData.totalPages}
+          onPageChange={setPage}
+          itemLabel="sinh viên"
+          loading={tableLoading}
+        />
       </div>
 
       {/* Modal Hồ sơ chi tiết sinh viên cho Giảng viên / Khoa */}

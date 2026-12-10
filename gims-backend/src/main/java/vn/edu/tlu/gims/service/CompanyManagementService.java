@@ -39,7 +39,7 @@ public class CompanyManagementService {
 
     @Transactional(readOnly = true)
     public List<CompanyDto> getAllCompanies() {
-        return companyRepository.findAllByOrderByIdDesc().stream()
+        return companyRepository.findAllWithUserOrderByIdDesc().stream()
                 .map(CompanyDto::fromEntity)
                 .toList();
     }

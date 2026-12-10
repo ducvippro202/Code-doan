@@ -8,6 +8,7 @@ import vn.edu.tlu.gims.dto.application.ApplicationDto;
 import vn.edu.tlu.gims.dto.application.ApplicationRequest;
 import vn.edu.tlu.gims.dto.application.AssignLecturerRequest;
 import vn.edu.tlu.gims.dto.common.ApiResponse;
+import vn.edu.tlu.gims.dto.common.PageResponse;
 import vn.edu.tlu.gims.security.GimsUserDetails;
 import vn.edu.tlu.gims.service.ApplicationService;
 
@@ -55,6 +56,20 @@ public class ApplicationController {
             @RequestParam(required = false) String status
     ) {
         return ApiResponse.ok(applicationService.getCompanyApplications(principal.getId(), positionId, status));
+    }
+
+    @GetMapping("/company/paged")
+    @PreAuthorize("hasRole('DOANHNGHIEP')")
+    public ApiResponse<PageResponse<ApplicationDto>> getCompanyApplicationsPaged(
+            @AuthenticationPrincipal GimsUserDetails principal,
+            @RequestParam(required = false) Long positionId,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return ApiResponse.ok(applicationService.getCompanyApplicationsPaged(
+                principal.getId(), positionId, status, page, size
+        ));
     }
 
     @PutMapping("/{id}/approve")

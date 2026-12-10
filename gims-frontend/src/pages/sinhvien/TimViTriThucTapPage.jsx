@@ -1,53 +1,105 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../../api/axiosClient';
 import { applicationApi, batchApi, positionApi } from '../../api/gimsApi';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
 import { SearchIcon } from '../../components/Icons';
+import Pagination from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
 import { FIELD_OPTIONS } from '../../constants/evaluation';
 import { useToast } from '../../context/ToastContext';
 import { getSafeHttpUrl } from '../../utils/helpers';
+
+const PAGE_SIZE = 6;
 
 export default function TimViTriThucTapPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [activeBatch, setActiveBatch] = useState(null);
-  const [positions, setPositions] = useState([]);
+  const [pageData, setPageData] = useState({
+    content: [],
+    page: 0,
+    size: PAGE_SIZE,
+    totalElements: 0,
+    totalPages: 0,
+  });
   const [myApplication, setMyApplication] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [listLoading, setListLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [busyId, setBusyId] = useState(null);
 
   const [selectedField, setSelectedField] = useState('Tất cả lĩnh vực');
   const [keyword, setKeyword] = useState('');
-  const [detailPositionId, setDetailPositionId] = useState(null);
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+  const [page, setPage] = useState(0);
+  const [detailPosition, setDetailPosition] = useState(null);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedKeyword(keyword.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [keyword]);
+
+  const loadMeta = useCallback(async () => {
+    const [batchData, myApp] = await Promise.all([
+      batchApi.getActive().catch(() => null),
+      applicationApi.getMy().catch(() => null),
+    ]);
+    setActiveBatch(batchData);
+    setMyApplication(myApp || null);
+  }, []);
+
+  const loadPositionsPage = useCallback(async () => {
+    setListLoading(true);
     setErrorMsg('');
     try {
-      const [batchData, posList, myApp] = await Promise.all([
-        batchApi.getActive().catch(() => null),
-        positionApi.getApproved(),
-        applicationApi.getMy().catch(() => null),
-      ]);
-      setActiveBatch(batchData);
-      setPositions(Array.isArray(posList) ? posList : []);
-      setMyApplication(myApp || null);
+      const params = { page, size: PAGE_SIZE };
+      if (selectedField && selectedField !== 'Tất cả lĩnh vực') {
+        params.field = selectedField;
+      }
+      if (debouncedKeyword) {
+        params.keyword = debouncedKeyword;
+      }
+      const paged = await positionApi.getApprovedPaged(params);
+      const nextContent = Array.isArray(paged?.content) ? paged.content : [];
+      setPageData({
+        content: nextContent,
+        page: paged?.page ?? page,
+        size: paged?.size ?? PAGE_SIZE,
+        totalElements: paged?.totalElements ?? 0,
+        totalPages: paged?.totalPages ?? 0,
+      });
+      setDetailPosition((prev) => (prev ? nextContent.find((p) => p.id === prev.id) || prev : null));
     } catch (error) {
       setErrorMsg(getApiErrorMessage(error));
     } finally {
-      setLoading(false);
+      setListLoading(false);
+      setInitialLoading(false);
     }
-  }, []);
+  }, [page, selectedField, debouncedKeyword]);
+
+  const loadData = useCallback(async () => {
+    setErrorMsg('');
+    try {
+      await Promise.all([loadMeta(), loadPositionsPage()]);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+      setInitialLoading(false);
+    }
+  }, [loadMeta, loadPositionsPage]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadMeta().catch(() => {});
+  }, [loadMeta]);
+
+  useEffect(() => {
+    loadPositionsPage();
+  }, [loadPositionsPage]);
 
   const registeredId = myApplication?.positionId || null;
   const canCancel =
@@ -55,22 +107,7 @@ export default function TimViTriThucTapPage() {
     myApplication.status !== 'APPROVED' &&
     (activeBatch?.status === 'OPEN' || myApplication.status === 'REJECTED');
 
-  const filteredPositions = useMemo(() => {
-    const q = keyword.trim().toLowerCase();
-    return positions.filter((pos) => {
-      const matchField = selectedField === 'Tất cả lĩnh vực' || pos.fieldName === selectedField;
-      const matchQuery =
-        !q ||
-        (pos.title || '').toLowerCase().includes(q) ||
-        (pos.companyName || '').toLowerCase().includes(q) ||
-        (pos.skills || []).some((s) => s.toLowerCase().includes(q));
-      return matchField && matchQuery;
-    });
-  }, [positions, selectedField, keyword]);
-
-  const detailPosition = detailPositionId
-    ? positions.find((p) => p.id === detailPositionId)
-    : null;
+  const positions = pageData.content;
 
   const handleRegister = async (pos) => {
     setBusyId(pos.id);
@@ -95,7 +132,7 @@ export default function TimViTriThucTapPage() {
     }
   };
 
-  if (loading) {
+  if (initialLoading) {
     return (
       <div className="page-state-card" role="status">
         Đang tải danh sách vị trí thực tập từ cơ sở dữ liệu...
@@ -125,7 +162,7 @@ export default function TimViTriThucTapPage() {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => setDetailPositionId(null)}
+            onClick={() => setDetailPosition(null)}
           >
             ← Quay lại danh sách
           </button>
@@ -336,7 +373,10 @@ export default function TimViTriThucTapPage() {
               role="tab"
               aria-selected={selectedField === field}
               className={`filter-pill ${selectedField === field ? 'active' : ''}`}
-              onClick={() => setSelectedField(field)}
+              onClick={() => {
+                setSelectedField(field);
+                setPage(0);
+              }}
             >
               {field}
             </button>
@@ -351,13 +391,16 @@ export default function TimViTriThucTapPage() {
             placeholder="Tìm vị trí, doanh nghiệp, kỹ năng..."
             aria-label="Tìm kiếm vị trí thực tập"
             value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
+            onChange={(e) => {
+              setKeyword(e.target.value);
+              setPage(0);
+            }}
           />
-          <span className="text-muted font-semibold">{filteredPositions.length} vị trí</span>
+          <span className="text-muted font-semibold">{pageData.totalElements} vị trí</span>
         </div>
       </div>
 
-      {filteredPositions.length === 0 ? (
+      {positions.length === 0 ? (
         <EmptyState
           icon={<SearchIcon size={22} />}
           title="Không tìm thấy vị trí phù hợp"
@@ -369,6 +412,7 @@ export default function TimViTriThucTapPage() {
               onClick={() => {
                 setSelectedField('Tất cả lĩnh vực');
                 setKeyword('');
+                setPage(0);
               }}
             >
               Hiển thị tất cả vị trí
@@ -376,8 +420,9 @@ export default function TimViTriThucTapPage() {
           }
         />
       ) : (
-        <div className="positions-stack">
-          {filteredPositions.map((pos) => {
+        <div className={`table-loading-wrap ${listLoading ? 'is-loading' : ''}`}>
+          <div className="positions-stack">
+            {positions.map((pos) => {
             const isRegistered = registeredId === pos.id;
             const isOtherRegistered = Boolean(registeredId && !isRegistered);
 
@@ -459,7 +504,7 @@ export default function TimViTriThucTapPage() {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() => setDetailPositionId(pos.id)}
+                    onClick={() => setDetailPosition(pos)}
                   >
                     Xem chi tiết và yêu cầu →
                   </button>
@@ -467,6 +512,16 @@ export default function TimViTriThucTapPage() {
               </article>
             );
           })}
+          </div>
+          <Pagination
+            page={pageData.page}
+            size={pageData.size}
+            totalElements={pageData.totalElements}
+            totalPages={pageData.totalPages}
+            onPageChange={setPage}
+            itemLabel="vị trí"
+            loading={listLoading}
+          />
         </div>
       )}
 

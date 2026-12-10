@@ -6,6 +6,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.tlu.gims.dto.account.*;
 import vn.edu.tlu.gims.dto.common.ApiResponse;
+import vn.edu.tlu.gims.dto.common.PageResponse;
 import vn.edu.tlu.gims.security.GimsUserDetails;
 import vn.edu.tlu.gims.service.AccountManagementService;
 
@@ -29,6 +30,16 @@ public class AccountManagementController {
             @RequestParam(required = false) String keyword
     ) {
         return ApiResponse.ok(accountService.getManagedAccounts(role, keyword));
+    }
+
+    @GetMapping("/paged")
+    public ApiResponse<PageResponse<AccountDto>> getAccountsPaged(
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return ApiResponse.ok(accountService.getManagedAccountsPaged(role, keyword, page, size));
     }
 
     @PostMapping("/students")

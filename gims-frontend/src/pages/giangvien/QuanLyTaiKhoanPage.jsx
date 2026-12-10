@@ -5,6 +5,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
 import { AwardIcon, BriefcaseIcon, UserPlusIcon, UsersIcon } from '../../components/Icons';
 import Modal from '../../components/Modal';
+import Pagination from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
 import { ROLES } from '../../constants/roles';
 import { useAuth } from '../../context/AuthContext';
@@ -47,18 +48,30 @@ const EMPTY_LECTURER_FORM = {
   phone: '',
 };
 
+const PAGE_SIZE = 10;
+
 export default function QuanLyTaiKhoanPage() {
   const { currentUser } = useAuth();
   const { showToast } = useToast();
 
   const [accounts, setAccounts] = useState([]);
+  const [accountPageData, setAccountPageData] = useState({
+    content: [],
+    page: 0,
+    size: PAGE_SIZE,
+    totalElements: 0,
+    totalPages: 0,
+  });
   const [companies, setCompanies] = useState([]);
   const [majors, setMajors] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [activeTab, setActiveTab] = useState(ROLES.SINHVIEN);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [busyKey, setBusyKey] = useState(null);
 
   // Modal Sinh viên (Tạo / Sửa)
@@ -89,28 +102,74 @@ export default function QuanLyTaiKhoanPage() {
   const [confirmResetTarget, setConfirmResetTarget] = useState(null);
   const [confirmCompanyApprove, setConfirmCompanyApprove] = useState(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const loadReferenceData = useCallback(async () => {
+    const [accList, compList, majorList] = await Promise.all([
+      accountApi.getAll(),
+      companyApi.getAll(),
+      majorApi.getAll(),
+    ]);
+    setAccounts(Array.isArray(accList) ? accList : []);
+    setCompanies(Array.isArray(compList) ? compList : []);
+    setMajors(Array.isArray(majorList) ? majorList : []);
+  }, []);
+
+  const loadAccountPage = useCallback(async () => {
+    if (activeTab === ROLES.DOANHNGHIEP) {
+      setInitialLoading(false);
+      return;
+    }
+    setTableLoading(true);
     setErrorMsg('');
     try {
-      const [accList, compList, majorList] = await Promise.all([
-        accountApi.getAll(),
-        companyApi.getAll(),
-        majorApi.getAll(),
-      ]);
-      setAccounts(Array.isArray(accList) ? accList : []);
-      setCompanies(Array.isArray(compList) ? compList : []);
-      setMajors(Array.isArray(majorList) ? majorList : []);
+      const params = {
+        role: activeTab,
+        page,
+        size: PAGE_SIZE,
+      };
+      if (debouncedSearch) params.keyword = debouncedSearch;
+      const paged = await accountApi.getPaged(params);
+      setAccountPageData({
+        content: Array.isArray(paged?.content) ? paged.content : [],
+        page: paged?.page ?? page,
+        size: paged?.size ?? PAGE_SIZE,
+        totalElements: paged?.totalElements ?? 0,
+        totalPages: paged?.totalPages ?? 0,
+      });
     } catch (error) {
       setErrorMsg(getApiErrorMessage(error));
     } finally {
-      setLoading(false);
+      setTableLoading(false);
+      setInitialLoading(false);
     }
-  }, []);
+  }, [activeTab, page, debouncedSearch]);
+
+  const loadData = useCallback(async () => {
+    setErrorMsg('');
+    try {
+      await Promise.all([loadReferenceData(), loadAccountPage()]);
+    } catch (error) {
+      setErrorMsg(getApiErrorMessage(error));
+      setInitialLoading(false);
+    }
+  }, [loadReferenceData, loadAccountPage]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadReferenceData().catch((error) => {
+      setErrorMsg(getApiErrorMessage(error));
+      setInitialLoading(false);
+    });
+  }, [loadReferenceData]);
+
+  useEffect(() => {
+    loadAccountPage();
+  }, [loadAccountPage]);
 
   const counts = useMemo(() => {
     const students = accounts.filter((a) => a.role === ROLES.SINHVIEN);
@@ -126,20 +185,7 @@ export default function QuanLyTaiKhoanPage() {
     };
   }, [accounts, companies]);
 
-  const visibleStudents = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return accounts.filter((acc) => {
-      if (acc.role !== ROLES.SINHVIEN) return false;
-      if (!q) return true;
-      return (
-        (acc.fullName || '').toLowerCase().includes(q) ||
-        (acc.username || '').toLowerCase().includes(q) ||
-        (acc.email || '').toLowerCase().includes(q) ||
-        (acc.studentCode || '').toLowerCase().includes(q) ||
-        (acc.className || '').toLowerCase().includes(q)
-      );
-    });
-  }, [accounts, search]);
+  const visibleStudents = activeTab === ROLES.SINHVIEN ? accountPageData.content : [];
 
   const visibleCompanies = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -155,20 +201,7 @@ export default function QuanLyTaiKhoanPage() {
     });
   }, [companies, search]);
 
-  const visibleLecturers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return accounts.filter((acc) => {
-      if (acc.role !== ROLES.GIANGVIEN) return false;
-      if (!q) return true;
-      return (
-        (acc.fullName || '').toLowerCase().includes(q) ||
-        (acc.username || '').toLowerCase().includes(q) ||
-        (acc.lecturerCode || '').toLowerCase().includes(q) ||
-        (acc.department || '').toLowerCase().includes(q) ||
-        (acc.email || '').toLowerCase().includes(q)
-      );
-    });
-  }, [accounts, search]);
+  const visibleLecturers = activeTab === ROLES.GIANGVIEN ? accountPageData.content : [];
 
   // ========== Open Modals ==========
   const openCreateStudent = () => {
@@ -497,7 +530,7 @@ export default function QuanLyTaiKhoanPage() {
     }
   };
 
-  if (loading) {
+  if (initialLoading) {
     return (
       <div className="page-state-card" role="status">
         Đang tải danh sách tài khoản và doanh nghiệp liên kết...
@@ -517,11 +550,9 @@ export default function QuanLyTaiKhoanPage() {
   }
 
   const currentCount =
-    activeTab === ROLES.SINHVIEN
-      ? visibleStudents.length
-      : activeTab === ROLES.DOANHNGHIEP
+    activeTab === ROLES.DOANHNGHIEP
       ? visibleCompanies.length
-      : visibleLecturers.length;
+      : accountPageData.totalElements;
 
   return (
     <div>
@@ -580,7 +611,10 @@ export default function QuanLyTaiKhoanPage() {
           role="tab"
           aria-selected={activeTab === ROLES.SINHVIEN}
           className={`page-tab ${activeTab === ROLES.SINHVIEN ? 'active' : ''}`}
-          onClick={() => setActiveTab(ROLES.SINHVIEN)}
+          onClick={() => {
+            setActiveTab(ROLES.SINHVIEN);
+            setPage(0);
+          }}
         >
           <UsersIcon size={15} />
           <span>Sinh viên</span>
@@ -591,7 +625,10 @@ export default function QuanLyTaiKhoanPage() {
           role="tab"
           aria-selected={activeTab === ROLES.DOANHNGHIEP}
           className={`page-tab ${activeTab === ROLES.DOANHNGHIEP ? 'active' : ''}`}
-          onClick={() => setActiveTab(ROLES.DOANHNGHIEP)}
+          onClick={() => {
+            setActiveTab(ROLES.DOANHNGHIEP);
+            setPage(0);
+          }}
         >
           <BriefcaseIcon size={15} />
           <span>Doanh nghiệp liên kết</span>
@@ -602,7 +639,10 @@ export default function QuanLyTaiKhoanPage() {
           role="tab"
           aria-selected={activeTab === ROLES.GIANGVIEN}
           className={`page-tab ${activeTab === ROLES.GIANGVIEN ? 'active' : ''}`}
-          onClick={() => setActiveTab(ROLES.GIANGVIEN)}
+          onClick={() => {
+            setActiveTab(ROLES.GIANGVIEN);
+            setPage(0);
+          }}
         >
           <AwardIcon size={15} />
           <span>Giảng viên / Khoa</span>
@@ -626,7 +666,10 @@ export default function QuanLyTaiKhoanPage() {
               }
               aria-label="Tìm kiếm tài khoản hoặc doanh nghiệp"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(0);
+              }}
             />
           </div>
         </div>
@@ -647,6 +690,7 @@ export default function QuanLyTaiKhoanPage() {
             }
           />
         ) : (
+          <div className={`table-loading-wrap ${tableLoading ? 'is-loading' : ''}`}>
           <div className="table-container">
             <table className="data-table">
               <thead>
@@ -727,6 +771,16 @@ export default function QuanLyTaiKhoanPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+          <Pagination
+            page={accountPageData.page}
+            size={accountPageData.size}
+            totalElements={accountPageData.totalElements}
+            totalPages={accountPageData.totalPages}
+            onPageChange={setPage}
+            itemLabel="tài khoản sinh viên"
+            loading={tableLoading}
+          />
           </div>
         ))}
 
@@ -872,6 +926,7 @@ export default function QuanLyTaiKhoanPage() {
             }
           />
         ) : (
+          <div className={`table-loading-wrap ${tableLoading ? 'is-loading' : ''}`}>
           <div className="table-container">
             <table className="data-table">
               <thead>
@@ -959,6 +1014,16 @@ export default function QuanLyTaiKhoanPage() {
                 })}
               </tbody>
             </table>
+          </div>
+          <Pagination
+            page={accountPageData.page}
+            size={accountPageData.size}
+            totalElements={accountPageData.totalElements}
+            totalPages={accountPageData.totalPages}
+            onPageChange={setPage}
+            itemLabel="tài khoản giảng viên"
+            loading={tableLoading}
+          />
           </div>
         ))}
 

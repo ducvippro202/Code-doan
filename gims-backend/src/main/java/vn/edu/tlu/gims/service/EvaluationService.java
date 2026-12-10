@@ -16,8 +16,12 @@ import vn.edu.tlu.gims.repository.*;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class EvaluationService {
@@ -62,10 +66,19 @@ public class EvaluationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
 
-        return applicationRepository.findByPositionCompanyIdAndBatchIdAndStatusOrderByIdAsc(
-                        company.getId(), batch.getId(), ApplicationStatus.APPROVED
-                ).stream()
-                .map(a -> buildDtoForStudent(a.getStudent(), batch, a))
+        List<Application> apps = applicationRepository
+                .findApprovedByCompanyIdAndBatchIdWithStudentDetails(company.getId(), batch.getId());
+        if (apps.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> studentIds = apps.stream().map(a -> a.getStudent().getId()).toList();
+        Map<Long, Evaluation> evalByStudentId = evaluationRepository
+                .findByStudentIdInAndBatchIdWithCompany(studentIds, batch.getId())
+                .stream()
+                .collect(Collectors.toMap(e -> e.getStudent().getId(), Function.identity(), (a, b) -> a));
+
+        return apps.stream()
+                .map(a -> mapEvaluation(a.getStudent(), a, evalByStudentId.get(a.getStudent().getId())))
                 .toList();
     }
 
@@ -125,8 +138,22 @@ public class EvaluationService {
     @Transactional(readOnly = true)
     public List<EvaluationDto> getFacultyEvaluations() {
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
-        return studentRepository.findAllByOrderByIdAsc().stream()
-                .map(sv -> buildDtoForStudent(sv, batch))
+        List<Student> students = studentRepository.findAllWithUserAndMajorOrderByIdAsc();
+        if (students.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> studentIds = students.stream().map(Student::getId).toList();
+        Map<Long, Application> appByStudentId = applicationRepository
+                .findByStudentIdInAndBatchIdWithDetails(studentIds, batch.getId())
+                .stream()
+                .collect(Collectors.toMap(a -> a.getStudent().getId(), Function.identity(), (a, b) -> a));
+        Map<Long, Evaluation> evalByStudentId = evaluationRepository
+                .findByStudentIdInAndBatchIdWithCompany(studentIds, batch.getId())
+                .stream()
+                .collect(Collectors.toMap(e -> e.getStudent().getId(), Function.identity(), (a, b) -> a));
+
+        return students.stream()
+                .map(sv -> mapEvaluation(sv, appByStudentId.get(sv.getId()), evalByStudentId.get(sv.getId())))
                 .toList();
     }
 

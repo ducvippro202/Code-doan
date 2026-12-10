@@ -166,14 +166,12 @@ public class ProfileService {
                 dto.setCompanyApproved(c.isApproved());
 
                 Long activeBatchId = activeBatch != null ? activeBatch.getId() : null;
-                long activePositions = positionRepository.findByCompanyIdOrderByIdDesc(c.getId()).stream()
-                        .filter(p -> p.getStatus() == PositionStatus.APPROVED)
-                        .filter(p -> activeBatchId == null || p.getBatch().getId().equals(activeBatchId))
-                        .count();
-                long internsCount = applicationRepository.findByPositionCompanyIdOrderByIdAsc(c.getId()).stream()
-                        .filter(a -> a.getStatus() == ApplicationStatus.APPROVED)
-                        .filter(a -> activeBatchId == null || a.getBatch().getId().equals(activeBatchId))
-                        .count();
+                long activePositions = activeBatchId != null
+                        ? positionRepository.countByCompanyIdAndBatchIdAndStatus(c.getId(), activeBatchId, PositionStatus.APPROVED)
+                        : positionRepository.countByCompanyIdAndStatus(c.getId(), PositionStatus.APPROVED);
+                long internsCount = activeBatchId != null
+                        ? applicationRepository.countByPositionCompanyIdAndBatchIdAndStatus(c.getId(), activeBatchId, ApplicationStatus.APPROVED)
+                        : applicationRepository.countByPositionCompanyIdAndStatus(c.getId(), ApplicationStatus.APPROVED);
                 dto.setActivePositionsCount(activePositions);
                 dto.setCurrentInternsCount(internsCount);
             });
@@ -185,8 +183,8 @@ public class ProfileService {
                 dto.setDepartment(l.getDepartment());
             });
             long pendingPositions = activeBatch != null
-                    ? positionRepository.findByStatusAndBatchIdOrderByIdAsc(PositionStatus.PENDING, activeBatch.getId()).size()
-                    : positionRepository.findByStatusOrderByIdAsc(PositionStatus.PENDING).size();
+                    ? positionRepository.countByBatchIdAndStatus(activeBatch.getId(), PositionStatus.PENDING)
+                    : positionRepository.countByStatus(PositionStatus.PENDING);
             long totalStudents = studentRepository.count();
             dto.setPendingPositionsCount(pendingPositions);
             dto.setTotalStudentsCount(totalStudents);

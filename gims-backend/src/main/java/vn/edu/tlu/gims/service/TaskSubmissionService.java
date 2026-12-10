@@ -92,16 +92,30 @@ public class TaskSubmissionService {
         Long companyId = app.getPosition().getCompany().getId();
         Long positionId = app.getPosition().getId();
 
-        return taskRepository.findByCompanyIdAndBatchIdOrderByDeadlineAsc(companyId, batch.getId()).stream()
+        List<Task> tasks = taskRepository
+                .findByCompanyIdAndBatchIdWithDetailsOrderByDeadlineAsc(companyId, batch.getId()).stream()
                 .filter(t -> t.getPosition() == null || t.getPosition().getId().equals(positionId))
-                .map(task -> {
-                    long submittedCount = submissionRepository.countByTaskId(task.getId());
-                    long totalAssigned = countAssignedApprovedInterns(companyId, batch.getId(), task.getPosition());
-                    SubmissionDto mySub = submissionRepository.findByTaskIdAndStudentId(task.getId(), student.getId())
-                            .map(SubmissionDto::fromEntity)
-                            .orElse(null);
-                    return TaskDto.fromEntity(task, submittedCount, totalAssigned, mySub, null);
-                })
+                .toList();
+        if (tasks.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Long> taskIds = tasks.stream().map(Task::getId).toList();
+        Map<Long, Long> subCountByTaskId = loadSubmissionCountsByTaskId(taskIds);
+        Map<Long, SubmissionDto> mySubByTaskId = new HashMap<>();
+        for (Submission s : submissionRepository.findByTaskIdInAndStudentIdWithDetails(taskIds, student.getId())) {
+            mySubByTaskId.put(s.getTask().getId(), SubmissionDto.fromEntity(s));
+        }
+        AssignedInternCounts assignedCounts = loadAssignedInternCounts(companyId, batch.getId());
+
+        return tasks.stream()
+                .map(task -> TaskDto.fromEntity(
+                        task,
+                        subCountByTaskId.getOrDefault(task.getId(), 0L),
+                        assignedCounts.countFor(task.getPosition()),
+                        mySubByTaskId.get(task.getId()),
+                        null
+                ))
                 .toList();
     }
 
@@ -111,13 +125,30 @@ public class TaskSubmissionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
 
-        return taskRepository.findByCompanyIdAndBatchIdOrderByDeadlineAsc(company.getId(), batch.getId()).stream()
+        List<Task> tasks = taskRepository
+                .findByCompanyIdAndBatchIdWithDetailsOrderByDeadlineAsc(company.getId(), batch.getId());
+        if (tasks.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Long> taskIds = tasks.stream().map(Task::getId).toList();
+        Map<Long, List<SubmissionDto>> subsByTaskId = new HashMap<>();
+        for (Submission s : submissionRepository.findByTaskIdInWithDetails(taskIds)) {
+            subsByTaskId.computeIfAbsent(s.getTask().getId(), k -> new ArrayList<>())
+                    .add(SubmissionDto.fromEntity(s));
+        }
+        AssignedInternCounts assignedCounts = loadAssignedInternCounts(company.getId(), batch.getId());
+
+        return tasks.stream()
                 .map(task -> {
-                    List<SubmissionDto> subs = submissionRepository.findByTaskId(task.getId()).stream()
-                            .map(SubmissionDto::fromEntity)
-                            .toList();
-                    long totalAssigned = countAssignedApprovedInterns(company.getId(), batch.getId(), task.getPosition());
-                    return TaskDto.fromEntity(task, subs.size(), totalAssigned, null, subs);
+                    List<SubmissionDto> subs = subsByTaskId.getOrDefault(task.getId(), Collections.emptyList());
+                    return TaskDto.fromEntity(
+                            task,
+                            subs.size(),
+                            assignedCounts.countFor(task.getPosition()),
+                            null,
+                            subs
+                    );
                 })
                 .toList();
     }
@@ -323,12 +354,37 @@ public class TaskSubmissionService {
         }
     }
 
+    private Map<Long, Long> loadSubmissionCountsByTaskId(List<Long> taskIds) {
+        Map<Long, Long> counts = new HashMap<>();
+        for (Object[] row : submissionRepository.countGroupedByTaskIds(taskIds)) {
+            counts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+        }
+        return counts;
+    }
+
+    private AssignedInternCounts loadAssignedInternCounts(Long companyId, Long batchId) {
+        Map<Long, Long> byPosition = new HashMap<>();
+        long total = 0L;
+        for (Object[] row : applicationRepository.countApprovedGroupedByPositionForCompany(companyId, batchId)) {
+            Long posId = ((Number) row[0]).longValue();
+            long cnt = ((Number) row[1]).longValue();
+            byPosition.put(posId, cnt);
+            total += cnt;
+        }
+        return new AssignedInternCounts(total, byPosition);
+    }
+
     private long countAssignedApprovedInterns(Long companyId, Long batchId, InternshipPosition position) {
-        return applicationRepository.findByPositionCompanyIdAndBatchIdAndStatusOrderByIdAsc(
-                        companyId, batchId, ApplicationStatus.APPROVED
-                ).stream()
-                .filter(a -> position == null || a.getPosition().getId().equals(position.getId()))
-                .count();
+        return loadAssignedInternCounts(companyId, batchId).countFor(position);
+    }
+
+    private record AssignedInternCounts(long totalCompanyApproved, Map<Long, Long> approvedByPositionId) {
+        long countFor(InternshipPosition position) {
+            if (position == null) {
+                return totalCompanyApproved;
+            }
+            return approvedByPositionId.getOrDefault(position.getId(), 0L);
+        }
     }
 
     private void applyTaskRequest(Task task, TaskRequest req, Long companyId, Long batchId) {

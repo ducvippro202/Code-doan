@@ -1,9 +1,12 @@
 package vn.edu.tlu.gims.service;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.tlu.gims.dto.account.*;
+import vn.edu.tlu.gims.dto.common.PageResponse;
 import vn.edu.tlu.gims.entity.*;
 import vn.edu.tlu.gims.entity.enums.InternStatus;
 import vn.edu.tlu.gims.entity.enums.Role;
@@ -49,26 +52,66 @@ public class AccountManagementService {
     @Transactional(readOnly = true)
     public List<AccountDto> getManagedAccounts(String roleFilter, String keyword) {
         List<Role> targetRoles = resolveTargetRoles(roleFilter);
-        List<User> users = userRepository.findByRoleInOrderByIdDesc(targetRoles);
+        String kwPattern = toLikePattern(keyword);
+        List<User> users = userRepository.findManagedAccountsFiltered(targetRoles, kwPattern);
+        return mapUsersBatch(users);
+    }
 
-        Map<Long, Student> studentByUserId = studentRepository.findAll().stream()
-                .filter(s -> s.getUser() != null)
+    @Transactional(readOnly = true)
+    public PageResponse<AccountDto> getManagedAccountsPaged(
+            String roleFilter,
+            String keyword,
+            int page,
+            int size
+    ) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        List<Role> targetRoles = resolveTargetRoles(roleFilter);
+        String kwPattern = toLikePattern(keyword);
+        Page<User> userPage = userRepository.findManagedAccountsFilteredPage(
+                targetRoles, kwPattern, PageRequest.of(safePage, safeSize)
+        );
+        return PageResponse.from(userPage, mapUsersBatch(userPage.getContent()));
+    }
+
+    private List<AccountDto> mapUsersBatch(List<User> users) {
+        if (users == null || users.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> studentUserIds = new ArrayList<>();
+        List<Long> companyUserIds = new ArrayList<>();
+        List<Long> lecturerUserIds = new ArrayList<>();
+        for (User u : users) {
+            if (u.getRole() == Role.SINHVIEN) studentUserIds.add(u.getId());
+            else if (u.getRole() == Role.DOANHNGHIEP) companyUserIds.add(u.getId());
+            else if (u.getRole() == Role.GIANGVIEN) lecturerUserIds.add(u.getId());
+        }
+
+        Map<Long, Student> studentByUserId = studentUserIds.isEmpty()
+                ? Collections.emptyMap()
+                : studentRepository.findByUserIdInWithMajor(studentUserIds).stream()
                 .collect(Collectors.toMap(s -> s.getUser().getId(), Function.identity(), (a, b) -> a));
 
-        Map<Long, Company> companyByUserId = companyRepository.findAll().stream()
-                .filter(c -> c.getUser() != null)
+        Map<Long, Company> companyByUserId = companyUserIds.isEmpty()
+                ? Collections.emptyMap()
+                : companyRepository.findByUserIdIn(companyUserIds).stream()
                 .collect(Collectors.toMap(c -> c.getUser().getId(), Function.identity(), (a, b) -> a));
 
-        Map<Long, Lecturer> lecturerByUserId = lecturerRepository.findAll().stream()
-                .filter(l -> l.getUser() != null)
+        Map<Long, Lecturer> lecturerByUserId = lecturerUserIds.isEmpty()
+                ? Collections.emptyMap()
+                : lecturerRepository.findByUserIdIn(lecturerUserIds).stream()
                 .collect(Collectors.toMap(l -> l.getUser().getId(), Function.identity(), (a, b) -> a));
-
-        String q = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
 
         return users.stream()
                 .map(u -> toDto(u, studentByUserId.get(u.getId()), companyByUserId.get(u.getId()), lecturerByUserId.get(u.getId())))
-                .filter(dto -> matchesKeyword(dto, q))
                 .toList();
+    }
+
+    private String toLikePattern(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return null;
+        }
+        return "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
     }
 
     @Transactional
@@ -336,23 +379,6 @@ public class AccountManagementService {
         } catch (IllegalArgumentException ex) {
             throw new BusinessException("Vai trò lọc tài khoản không hợp lệ: " + roleFilter);
         }
-    }
-
-    private boolean matchesKeyword(AccountDto dto, String q) {
-        if (q.isEmpty()) return true;
-        return containsIgnoreCase(dto.getFullName(), q)
-                || containsIgnoreCase(dto.getUsername(), q)
-                || containsIgnoreCase(dto.getEmail(), q)
-                || containsIgnoreCase(dto.getStudentCode(), q)
-                || containsIgnoreCase(dto.getClassName(), q)
-                || containsIgnoreCase(dto.getCompanyShortName(), q)
-                || containsIgnoreCase(dto.getRepresentative(), q)
-                || containsIgnoreCase(dto.getLecturerCode(), q)
-                || containsIgnoreCase(dto.getDepartment(), q);
-    }
-
-    private boolean containsIgnoreCase(String value, String q) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(q);
     }
 
     private AccountDto toDto(User user, Student student, Company company, Lecturer lecturer) {

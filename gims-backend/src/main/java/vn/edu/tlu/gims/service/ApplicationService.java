@@ -1,9 +1,12 @@
 package vn.edu.tlu.gims.service;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.tlu.gims.dto.application.ApplicationDto;
+import vn.edu.tlu.gims.dto.common.PageResponse;
 import vn.edu.tlu.gims.entity.*;
 import vn.edu.tlu.gims.entity.enums.ApplicationStatus;
 import vn.edu.tlu.gims.entity.enums.BatchStatus;
@@ -139,13 +142,48 @@ public class ApplicationService {
         Company company = companyRepository.findByUserId(companyUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        ApplicationStatus status = parseOptionalApplicationStatus(statusFilter);
 
-        return applicationRepository.findByPositionCompanyIdAndBatchIdOrderByIdAsc(company.getId(), batch.getId()).stream()
-                .filter(a -> positionId == null || a.getPosition().getId().equals(positionId))
-                .filter(a -> statusFilter == null || statusFilter.isBlank() || "ALL".equalsIgnoreCase(statusFilter)
-                        || a.getStatus().name().equalsIgnoreCase(statusFilter))
+        return applicationRepository
+                .findCompanyApplicationsFiltered(company.getId(), batch.getId(), positionId, status)
+                .stream()
                 .map(ApplicationDto::fromEntity)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ApplicationDto> getCompanyApplicationsPaged(
+            Long companyUserId,
+            Long positionId,
+            String statusFilter,
+            int page,
+            int size
+    ) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        Company company = companyRepository.findByUserId(companyUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
+        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        ApplicationStatus status = parseOptionalApplicationStatus(statusFilter);
+
+        Page<Application> pageData = applicationRepository.findCompanyApplicationsFilteredPage(
+                company.getId(), batch.getId(), positionId, status, PageRequest.of(safePage, safeSize)
+        );
+        List<ApplicationDto> mapped = pageData.getContent().stream()
+                .map(ApplicationDto::fromEntity)
+                .toList();
+        return PageResponse.from(pageData, mapped);
+    }
+
+    private ApplicationStatus parseOptionalApplicationStatus(String statusFilter) {
+        if (statusFilter == null || statusFilter.isBlank() || "ALL".equalsIgnoreCase(statusFilter.trim())) {
+            return null;
+        }
+        try {
+            return ApplicationStatus.valueOf(statusFilter.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException("Trạng thái lọc hồ sơ không hợp lệ: " + statusFilter);
+        }
     }
 
     @Transactional

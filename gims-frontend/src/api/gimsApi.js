@@ -28,6 +28,7 @@ export const profileApi = {
 
 export const accountApi = {
   getAll: (params) => unwrap(axiosClient.get('/accounts', { params })),
+  getPaged: (params) => unwrap(axiosClient.get('/accounts/paged', { params })),
   createStudent: (payload) => unwrap(axiosClient.post('/accounts/students', payload)),
   updateStudent: (userId, payload) => unwrap(axiosClient.put(`/accounts/students/${userId}`, payload)),
   createCompany: (payload) => unwrap(axiosClient.post('/accounts/companies', payload)),
@@ -60,6 +61,7 @@ export const batchApi = {
 
 export const positionApi = {
   getApproved: (params) => unwrap(axiosClient.get('/positions/approved', { params })),
+  getApprovedPaged: (params) => unwrap(axiosClient.get('/positions/approved/paged', { params })),
   getById: (id) => unwrap(axiosClient.get(`/positions/${id}`)),
   getMyCompany: (params) => unwrap(axiosClient.get('/positions/company/my', { params })),
   create: (payload) => unwrap(axiosClient.post('/positions', payload)),
@@ -68,6 +70,7 @@ export const positionApi = {
   recall: (id) => unwrap(axiosClient.patch(`/positions/${id}/recall`)),
   getForFaculty: (status) =>
     unwrap(axiosClient.get('/positions/faculty', { params: status ? { status } : undefined })),
+  getForFacultyPaged: (params) => unwrap(axiosClient.get('/positions/faculty/paged', { params })),
   approve: (id) => unwrap(axiosClient.put(`/positions/${id}/approve`)),
   reject: (id, reason) => unwrap(axiosClient.put(`/positions/${id}/reject`, { reason })),
 };
@@ -78,6 +81,7 @@ export const applicationApi = {
     unwrap(axiosClient.post('/applications', { positionId, note })),
   cancelMy: () => unwrap(axiosClient.delete('/applications/my')),
   getCompany: (params) => unwrap(axiosClient.get('/applications/company', { params })),
+  getCompanyPaged: (params) => unwrap(axiosClient.get('/applications/company/paged', { params })),
   approve: (id) => unwrap(axiosClient.put(`/applications/${id}/approve`)),
   reject: (id) => unwrap(axiosClient.put(`/applications/${id}/reject`)),
   approveAllPending: () => unwrap(axiosClient.post('/applications/company/approve-all-pending')),
@@ -87,6 +91,7 @@ export const applicationApi = {
 
 export const studentApi = {
   getAll: (params) => unwrap(axiosClient.get('/students', { params })),
+  getPaged: (params) => unwrap(axiosClient.get('/students/paged', { params })),
   updateInternStatus: (studentId, internStatus) =>
     unwrap(axiosClient.patch(`/students/${studentId}/intern-status`, { internStatus })),
   getLecturers: () => unwrap(axiosClient.get('/students/lecturers')),

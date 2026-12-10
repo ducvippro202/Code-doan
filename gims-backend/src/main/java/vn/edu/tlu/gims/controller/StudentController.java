@@ -5,6 +5,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.tlu.gims.dto.common.ApiResponse;
+import vn.edu.tlu.gims.dto.common.PageResponse;
 import vn.edu.tlu.gims.dto.student.LecturerDto;
 import vn.edu.tlu.gims.dto.student.StudentSummaryDto;
 import vn.edu.tlu.gims.dto.student.UpdateInternStatusRequest;
@@ -30,6 +31,17 @@ public class StudentController {
             @RequestParam(required = false) Long majorId
     ) {
         return ApiResponse.ok(studentQueryService.getAllStudentsForFaculty(keyword, majorId));
+    }
+
+    @GetMapping("/paged")
+    @PreAuthorize("hasRole('GIANGVIEN')")
+    public ApiResponse<PageResponse<StudentSummaryDto>> getStudentsPaged(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long majorId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return ApiResponse.ok(studentQueryService.getStudentsPagedForFaculty(keyword, majorId, page, size));
     }
 
     @PatchMapping("/{studentId}/intern-status")

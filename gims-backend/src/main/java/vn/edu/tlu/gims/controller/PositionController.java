@@ -5,6 +5,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.tlu.gims.dto.common.ApiResponse;
+import vn.edu.tlu.gims.dto.common.PageResponse;
 import vn.edu.tlu.gims.dto.position.PositionDto;
 import vn.edu.tlu.gims.dto.position.PositionRequest;
 import vn.edu.tlu.gims.dto.position.RejectRequest;
@@ -31,6 +32,18 @@ public class PositionController {
             @RequestParam(required = false) Long batchId
     ) {
         return ApiResponse.ok(positionService.getApprovedPositions(field, keyword, majorId, batchId));
+    }
+
+    @GetMapping("/approved/paged")
+    public ApiResponse<PageResponse<PositionDto>> getApprovedPaged(
+            @RequestParam(required = false) String field,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long majorId,
+            @RequestParam(required = false) Long batchId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "6") int size
+    ) {
+        return ApiResponse.ok(positionService.getApprovedPositionsPaged(field, keyword, majorId, batchId, page, size));
     }
 
     @GetMapping("/{id}")
@@ -94,6 +107,17 @@ public class PositionController {
             @RequestParam(required = false) Long batchId
     ) {
         return ApiResponse.ok(positionService.getPositionsForFaculty(status, batchId));
+    }
+
+    @GetMapping("/faculty/paged")
+    @PreAuthorize("hasRole('GIANGVIEN')")
+    public ApiResponse<PageResponse<PositionDto>> getForFacultyPaged(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long batchId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return ApiResponse.ok(positionService.getPositionsForFacultyPaged(status, batchId, page, size));
     }
 
     @PutMapping("/{id}/approve")
