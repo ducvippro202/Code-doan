@@ -312,7 +312,7 @@ export default function GiaoNhiemVuPage() {
             <input
               id="new-task-title"
               className="form-input"
-              placeholder="Ví dụ: Báo cáo tuần 3 – Tính toán thủy lực trên HEC-RAS"
+              placeholder="Ví dụ: Báo cáo tuần 3 – Xây dựng REST API và kiểm thử Postman"
               value={form.title}
               onChange={(e) => {
                 setForm({ ...form, title: e.target.value });

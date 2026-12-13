@@ -8,6 +8,7 @@ gims-frontend/dist/
 gims-frontend/.vite/
 gims-backend/target/
 gims-backend/uploads/
+uploads/
 *.log
 npm-debug.log*
 

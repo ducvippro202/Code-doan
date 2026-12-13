@@ -9,7 +9,6 @@ public class PositionRequest {
     @NotBlank(message = "Tên vị trí tuyển dụng không được để trống")
     private String title;
 
-    @NotNull(message = "Chuyên ngành không được để trống")
     private Long majorId;
 
     private String fieldName;

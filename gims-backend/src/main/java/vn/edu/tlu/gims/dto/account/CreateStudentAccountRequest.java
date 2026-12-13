@@ -20,7 +20,6 @@ public class CreateStudentAccountRequest {
     @Size(max = 30, message = "Mã số sinh viên tối đa 30 ký tự")
     private String studentCode;
 
-    @NotNull(message = "Vui lòng chọn chuyên ngành đào tạo")
     private Long majorId;
 
     @Size(max = 40, message = "Tên lớp tối đa 40 ký tự")

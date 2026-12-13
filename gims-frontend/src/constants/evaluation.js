@@ -30,10 +30,10 @@ export const EVALUATION_CRITERIA = [
 
 export const FIELD_OPTIONS = [
   'Tất cả lĩnh vực',
-  'Thiết kế thủy lợi',
-  'Quản lý dự án',
-  'Khảo sát địa chất',
-  'Quy hoạch thủy lợi',
-  'Thi công đê điều',
-  'Môi trường nước',
+  'Phát triển Web / Backend',
+  'Phát triển Frontend / Mobile',
+  'Khoa học dữ liệu / AI',
+  'Kiểm thử phần mềm (QA/QC)',
+  'DevOps / Điện toán đám mây',
+  'An toàn thông tin / Mạng',
 ];

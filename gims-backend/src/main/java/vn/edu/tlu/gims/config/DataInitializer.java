@@ -31,6 +31,12 @@ public class DataInitializer implements CommandLineRunner {
 
     private final boolean seedEnabled;
     private final Path uploadRoot;
+    private final String initAdminUsername;
+    private final String initAdminPassword;
+    private final String initAdminFullName;
+    private final String initAdminEmail;
+    private final String initAdminPhone;
+    private final String initAdminDepartment;
     private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
     private final MajorRepository majorRepository;
@@ -47,8 +53,14 @@ public class DataInitializer implements CommandLineRunner {
     private final ReportExportService reportExportService;
 
     public DataInitializer(
-            @Value("${app.seed-demo-data:true}") boolean seedEnabled,
+            @Value("${app.seed-demo-data:false}") boolean seedEnabled,
             @Value("${app.upload-dir:./uploads}") String uploadDir,
+            @Value("${app.init-admin.username:GV102}") String initAdminUsername,
+            @Value("${app.init-admin.password:123456}") String initAdminPassword,
+            @Value("${app.init-admin.full-name:TS. Trần Thị Bình}") String initAdminFullName,
+            @Value("${app.init-admin.email:binh.tt@tlu.edu.vn}") String initAdminEmail,
+            @Value("${app.init-admin.phone:0912345102}") String initAdminPhone,
+            @Value("${app.init-admin.department:Khoa Công nghệ thông tin – Trường Đại học Thủy Lợi}") String initAdminDepartment,
             PasswordEncoder passwordEncoder,
             UserRepository userRepository,
             MajorRepository majorRepository,
@@ -66,6 +78,12 @@ public class DataInitializer implements CommandLineRunner {
     ) {
         this.seedEnabled = seedEnabled;
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
+        this.initAdminUsername = initAdminUsername;
+        this.initAdminPassword = initAdminPassword;
+        this.initAdminFullName = initAdminFullName;
+        this.initAdminEmail = initAdminEmail;
+        this.initAdminPhone = initAdminPhone;
+        this.initAdminDepartment = initAdminDepartment;
         this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
         this.majorRepository = majorRepository;
@@ -85,34 +103,31 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
+        // 1. Khởi tạo tối thiểu bắt buộc (luôn chạy khi DB trống, kể cả khi tắt dữ liệu mẫu):
+        //    - Duy nhất ngành Công nghệ thông tin (CNTT)
+        //    - 1 tài khoản Giảng viên / Khoa quản trị ban đầu (mặc định GV102)
+        Major mCntt = ensureDefaultMajor();
+        Lecturer gvBinh = ensureInitialFacultyAccount();
+
         if (!seedEnabled) {
+            log.info("GIMS chạy ở chế độ sạch (SEED_DEMO_DATA=false): chỉ khởi tạo ngành '{}' và tài khoản Khoa '{}'.",
+                    mCntt.getName(), initAdminUsername);
             return;
         }
-        if (userRepository.count() > 0) {
+        if (studentRepository.count() > 0) {
             ensureDemoSubmissionFiles();
             return;
         }
 
+        User uGv = gvBinh.getUser();
         String staffHash = passwordEncoder.encode("123456");
         String studentHash = passwordEncoder.encode("sinhvien123");
 
-        // 1. Chuyên ngành
-        Major mCttl = majorRepository.save(new Major("CTTL", "Công trình Thủy lợi", "Thiết kế, thi công và quản lý công trình thủy lợi"));
-        Major mXddd = majorRepository.save(new Major("XDDD", "Xây dựng DD & CN", "Xây dựng dân dụng và công nghiệp"));
-        Major mDkt  = majorRepository.save(new Major("DKT",  "Địa kỹ thuật", "Khảo sát địa chất công trình và nền móng"));
-        Major mQh   = majorRepository.save(new Major("QH",   "Quy hoạch", "Quy hoạch tài nguyên nước và lưu vực sông"));
-        Major mMt   = majorRepository.save(new Major("MT",   "Môi trường", "Kỹ thuật môi trường nước và quan trắc"));
-
-        // 2. Giảng viên / Khoa (mật khẩu: 123456)
-        User uGv = new User("GV102", staffHash, "TS. Trần Thị Bình", "binh.tt@tlu.edu.vn", Role.GIANGVIEN);
-        uGv.setPhone("0912345102");
-        uGv = userRepository.save(uGv);
-        Lecturer gvBinh = new Lecturer();
-        gvBinh.setUser(uGv);
-        gvBinh.setLecturerCode("GV102");
-        gvBinh.setDegree("TS.");
-        gvBinh.setDepartment("Khoa Công trình – Trường Đại học Thủy Lợi");
-        gvBinh = lecturerRepository.save(gvBinh);
+        Major mCttl = mCntt;
+        Major mXddd = mCntt;
+        Major mDkt  = mCntt;
+        Major mQh   = mCntt;
+        Major mMt   = mCntt;
 
         User uGv2 = new User("GV105", staffHash, "ThS. Phạm Văn Cường", "cuong.pv@tlu.edu.vn", Role.GIANGVIEN);
         uGv2.setPhone("0912345105");
@@ -121,7 +136,7 @@ public class DataInitializer implements CommandLineRunner {
         gvCuong.setUser(uGv2);
         gvCuong.setLecturerCode("GV105");
         gvCuong.setDegree("ThS.");
-        gvCuong.setDepartment("Bộ môn Thủy công – Trường Đại học Thủy Lợi");
+        gvCuong.setDepartment("Khoa Công nghệ thông tin – Trường Đại học Thủy Lợi");
         gvCuong = lecturerRepository.save(gvCuong);
 
         // 3. Doanh nghiệp (mật khẩu: 123456)
@@ -329,6 +344,42 @@ public class DataInitializer implements CommandLineRunner {
 
         // 12. Sinh tệp vật lý mẫu trong ./uploads cho toàn bộ bài nộp seed (tránh lỗi 404 khi bấm Tải tệp)
         ensureDemoSubmissionFiles();
+    }
+
+    private Major ensureDefaultMajor() {
+        return majorRepository.findByCode("CNTT")
+                .orElseGet(() -> majorRepository.findAll().stream()
+                        .findFirst()
+                        .orElseGet(() -> majorRepository.save(new Major(
+                                "CNTT",
+                                "Công nghệ thông tin",
+                                "Đào tạo kỹ sư Công nghệ thông tin — Khoa Công nghệ thông tin, Đại học Thủy Lợi"
+                        ))));
+    }
+
+    private Lecturer ensureInitialFacultyAccount() {
+        return lecturerRepository.findByLecturerCode(initAdminUsername)
+                .orElseGet(() -> {
+                    if (userRepository.count() > 0) {
+                        return lecturerRepository.findAll().stream().findFirst().orElse(null);
+                    }
+                    User adminUser = new User(
+                            initAdminUsername,
+                            passwordEncoder.encode(initAdminPassword),
+                            initAdminFullName,
+                            initAdminEmail,
+                            Role.GIANGVIEN
+                    );
+                    adminUser.setPhone(initAdminPhone);
+                    adminUser = userRepository.save(adminUser);
+
+                    Lecturer lecturer = new Lecturer();
+                    lecturer.setUser(adminUser);
+                    lecturer.setLecturerCode(initAdminUsername);
+                    lecturer.setDegree("TS.");
+                    lecturer.setDepartment(initAdminDepartment);
+                    return lecturerRepository.save(lecturer);
+                });
     }
 
     private void ensureDemoSubmissionFiles() {

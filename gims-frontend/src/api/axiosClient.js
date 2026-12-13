@@ -5,7 +5,7 @@ export const USER_STORAGE_KEY = 'gims_current_user';
 
 const axiosClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
-  timeout: 15000,
+  timeout: 60000,
 });
 
 axiosClient.interceptors.request.use((config) => {
@@ -30,8 +30,10 @@ axiosClient.interceptors.response.use(
   }
 );
 
-const BACKEND_UNREACHABLE_MSG =
-  'Không thể kết nối tới máy chủ Backend (http://localhost:8080). Hãy chắc chắn Spring Boot và MySQL đang chạy.';
+const IS_LOCAL_API = !import.meta.env.VITE_API_BASE_URL;
+const BACKEND_UNREACHABLE_MSG = IS_LOCAL_API
+  ? 'Không thể kết nối tới máy chủ Backend (http://localhost:8080). Hãy chắc chắn Spring Boot và MySQL đang chạy.'
+  : 'Không thể kết nối tới máy chủ Backend. Nếu hệ thống vừa khởi động lại sau thời gian nghỉ, vui lòng đợi khoảng 30–50 giây rồi thử lại.';
 
 export function getApiErrorMessage(error, fallback = 'Không thể kết nối đến máy chủ Backend') {
   const backendMsg = error?.response?.data?.message;

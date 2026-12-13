@@ -13,7 +13,6 @@ export const ROLE_META = {
     homePath: '/sinhvien/tim-vi-tri-thuc-tap',
     profilePath: '/sinhvien/ho-so-ca-nhan',
     profileLabel: 'Hồ sơ tài khoản',
-    sampleUsername: 'nguyenvanan',
   },
   [ROLES.DOANHNGHIEP]: {
     label: 'Doanh nghiệp',
@@ -21,7 +20,6 @@ export const ROLE_META = {
     homePath: '/doanhnghiep/vi-tri-tuyen-dung',
     profilePath: '/doanhnghiep/ho-so-doanh-nghiep',
     profileLabel: 'Hồ sơ doanh nghiệp',
-    sampleUsername: 'vienkhthuyloi',
   },
   [ROLES.GIANGVIEN]: {
     label: 'Giảng viên / Khoa',
@@ -29,7 +27,6 @@ export const ROLE_META = {
     homePath: '/giangvien/duyet-vi-tri-tuyen-dung',
     profilePath: '/giangvien/ho-so-ca-nhan',
     profileLabel: 'Hồ sơ tài khoản',
-    sampleUsername: 'GV102',
   },
 };
 

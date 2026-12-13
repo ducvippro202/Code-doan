@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getApiErrorMessage } from '../../api/axiosClient';
-import { accountApi, companyApi, majorApi } from '../../api/gimsApi';
+import { accountApi, companyApi } from '../../api/gimsApi';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
 import { AwardIcon, BriefcaseIcon, UserPlusIcon, UsersIcon } from '../../components/Icons';
@@ -17,7 +17,6 @@ const EMPTY_STUDENT_FORM = {
   username: '',
   password: 'sinhvien123',
   studentCode: '',
-  majorId: '',
   className: '',
   gpa: '',
   email: '',
@@ -43,7 +42,7 @@ const EMPTY_LECTURER_FORM = {
   password: '123456',
   lecturerCode: '',
   degree: 'ThS.',
-  department: 'Khoa Công trình – Trường Đại học Thủy Lợi',
+  department: 'Khoa Công nghệ thông tin – Trường Đại học Thủy Lợi',
   email: '',
   phone: '',
 };
@@ -63,7 +62,6 @@ export default function QuanLyTaiKhoanPage() {
     totalPages: 0,
   });
   const [companies, setCompanies] = useState([]);
-  const [majors, setMajors] = useState([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [tableLoading, setTableLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -110,14 +108,12 @@ export default function QuanLyTaiKhoanPage() {
   }, [search]);
 
   const loadReferenceData = useCallback(async () => {
-    const [accList, compList, majorList] = await Promise.all([
+    const [accList, compList] = await Promise.all([
       accountApi.getAll(),
       companyApi.getAll(),
-      majorApi.getAll(),
     ]);
     setAccounts(Array.isArray(accList) ? accList : []);
     setCompanies(Array.isArray(compList) ? compList : []);
-    setMajors(Array.isArray(majorList) ? majorList : []);
   }, []);
 
   const loadAccountPage = useCallback(async () => {
@@ -206,10 +202,7 @@ export default function QuanLyTaiKhoanPage() {
   // ========== Open Modals ==========
   const openCreateStudent = () => {
     setEditingStudentUserId(null);
-    setStudentForm({
-      ...EMPTY_STUDENT_FORM,
-      majorId: majors[0]?.id ? String(majors[0].id) : '',
-    });
+    setStudentForm({ ...EMPTY_STUDENT_FORM });
     setStudentUsernameTouched(false);
     setStudentFormError('');
     setStudentModalOpen(true);
@@ -222,7 +215,6 @@ export default function QuanLyTaiKhoanPage() {
       username: acc.username || '',
       password: '',
       studentCode: acc.studentCode || '',
-      majorId: acc.majorId ? String(acc.majorId) : majors[0]?.id ? String(majors[0].id) : '',
       className: acc.className || '',
       gpa: acc.gpa !== null && acc.gpa !== undefined ? String(acc.gpa) : '',
       email: acc.email || '',
@@ -293,8 +285,8 @@ export default function QuanLyTaiKhoanPage() {
     const studentCode = studentForm.studentCode.trim();
     const password = studentForm.password;
 
-    if (!fullName || !studentCode || !studentForm.majorId || (!editingStudentUserId && !username)) {
-      setStudentFormError('Vui lòng nhập đầy đủ Họ tên, Mã sinh viên, Chuyên ngành và Tên đăng nhập.');
+    if (!fullName || !studentCode || (!editingStudentUserId && !username)) {
+      setStudentFormError('Vui lòng nhập đầy đủ Họ tên, Mã sinh viên và Tên đăng nhập.');
       return;
     }
     if (!editingStudentUserId && !/^[a-zA-Z0-9._-]{3,64}$/.test(username)) {
@@ -321,7 +313,6 @@ export default function QuanLyTaiKhoanPage() {
         await accountApi.updateStudent(editingStudentUserId, {
           fullName,
           studentCode,
-          majorId: Number(studentForm.majorId),
           className: studentForm.className.trim(),
           gpa: gpaNum,
           email: studentForm.email.trim(),
@@ -334,7 +325,6 @@ export default function QuanLyTaiKhoanPage() {
           username,
           password: password || 'sinhvien123',
           studentCode,
-          majorId: Number(studentForm.majorId),
           className: studentForm.className.trim(),
           gpa: gpaNum,
           email: studentForm.email.trim(),
@@ -697,7 +687,7 @@ export default function QuanLyTaiKhoanPage() {
                 <tr>
                   <th scope="col">Sinh viên</th>
                   <th scope="col">Tên đăng nhập</th>
-                  <th scope="col">Lớp / Chuyên ngành</th>
+                  <th scope="col">Lớp</th>
                   <th scope="col">Liên hệ</th>
                   <th scope="col" className="text-center">
                     Trạng thái
@@ -719,9 +709,11 @@ export default function QuanLyTaiKhoanPage() {
                       <code>{acc.username}</code>
                     </td>
                     <td>
-                      <div className="font-semibold text-primary">{acc.majorName || '—'}</div>
-                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                      <div className="font-semibold text-primary">
                         {acc.className || 'Chưa cập nhật lớp'}
+                      </div>
+                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                        {acc.majorName || 'Công nghệ thông tin'}
                       </div>
                     </td>
                     <td>
@@ -1146,33 +1138,13 @@ export default function QuanLyTaiKhoanPage() {
           )}
 
           <div className="form-group">
-            <label className="form-label" htmlFor="sv-major">
-              Chuyên ngành <span className="form-required">*</span>
-            </label>
-            <select
-              id="sv-major"
-              className="form-select"
-              value={studentForm.majorId}
-              aria-required="true"
-              required
-              onChange={(e) => setStudentForm({ ...studentForm, majorId: e.target.value })}
-            >
-              {majors.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
             <label className="form-label" htmlFor="sv-class">
               Lớp quản lý
             </label>
             <input
               id="sv-class"
               className="form-input"
-              placeholder="VD: 64CTTL1"
+              placeholder="VD: 64CNTT1"
               value={studentForm.className}
               onChange={(e) => setStudentForm({ ...studentForm, className: e.target.value })}
             />
@@ -1280,7 +1252,7 @@ export default function QuanLyTaiKhoanPage() {
             <input
               id="dn-name"
               className="form-input"
-              placeholder="VD: Công ty CP Tư vấn Thiết kế Thủy lợi Hà Nội"
+              placeholder="VD: Công ty TNHH Phần mềm FPT"
               value={companyForm.name}
               aria-required="true"
               required
@@ -1295,7 +1267,7 @@ export default function QuanLyTaiKhoanPage() {
             <input
               id="dn-shortname"
               className="form-input"
-              placeholder="VD: Tư vấn TL Hà Nội"
+              placeholder="VD: FPT Software"
               value={companyForm.shortName}
               aria-required="true"
               required
@@ -1581,7 +1553,7 @@ export default function QuanLyTaiKhoanPage() {
             <input
               id="gv-dept"
               className="form-input"
-              placeholder="VD: Khoa Công trình – Trường Đại học Thủy Lợi"
+              placeholder="VD: Khoa Công nghệ thông tin – Trường Đại học Thủy Lợi"
               value={lecturerForm.department}
               onChange={(e) => setLecturerForm({ ...lecturerForm, department: e.target.value })}
             />

@@ -81,7 +81,10 @@ public class TaskSubmissionService {
     public List<TaskDto> getMyTasks(Long studentUserId) {
         Student student = studentRepository.findByUserId(studentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ sinh viên"));
-        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        InternshipBatch batch = findActiveBatchOrNull();
+        if (batch == null) {
+            return Collections.emptyList();
+        }
 
         Optional<Application> appOpt = applicationRepository.findByStudentIdAndBatchId(student.getId(), batch.getId());
         if (appOpt.isEmpty() || appOpt.get().getStatus() != ApplicationStatus.APPROVED) {
@@ -123,7 +126,10 @@ public class TaskSubmissionService {
     public List<TaskDto> getCompanyTasks(Long companyUserId) {
         Company company = companyRepository.findByUserId(companyUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
-        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        InternshipBatch batch = findActiveBatchOrNull();
+        if (batch == null) {
+            return Collections.emptyList();
+        }
 
         List<Task> tasks = taskRepository
                 .findByCompanyIdAndBatchIdWithDetailsOrderByDeadlineAsc(company.getId(), batch.getId());
@@ -351,6 +357,14 @@ public class TaskSubmissionService {
             return new DownloadFileResult(submission.getFileName(), resource);
         } catch (IOException ex) {
             throw new BusinessException("Không thể đọc tệp báo cáo");
+        }
+    }
+
+    private InternshipBatch findActiveBatchOrNull() {
+        try {
+            return batchService.findActiveOrLatestBatch();
+        } catch (ResourceNotFoundException ex) {
+            return null;
         }
     }
 

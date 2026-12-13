@@ -64,7 +64,10 @@ public class ApplicationService {
     public ApplicationDto getMyApplication(Long studentUserId) {
         Student student = studentRepository.findByUserId(studentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ sinh viên"));
-        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        InternshipBatch batch = findActiveBatchOrNull();
+        if (batch == null) {
+            return null;
+        }
         return applicationRepository.findByStudentIdAndBatchId(student.getId(), batch.getId())
                 .map(ApplicationDto::fromEntity)
                 .orElse(null);
@@ -141,7 +144,10 @@ public class ApplicationService {
     public List<ApplicationDto> getCompanyApplications(Long companyUserId, Long positionId, String statusFilter) {
         Company company = companyRepository.findByUserId(companyUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
-        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        InternshipBatch batch = findActiveBatchOrNull();
+        if (batch == null) {
+            return java.util.Collections.emptyList();
+        }
         ApplicationStatus status = parseOptionalApplicationStatus(statusFilter);
 
         return applicationRepository
@@ -163,7 +169,10 @@ public class ApplicationService {
         int safeSize = Math.min(Math.max(1, size), 100);
         Company company = companyRepository.findByUserId(companyUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
-        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        InternshipBatch batch = findActiveBatchOrNull();
+        if (batch == null) {
+            return PageResponse.empty(safePage, safeSize);
+        }
         ApplicationStatus status = parseOptionalApplicationStatus(statusFilter);
 
         Page<Application> pageData = applicationRepository.findCompanyApplicationsFilteredPage(
@@ -173,6 +182,14 @@ public class ApplicationService {
                 .map(ApplicationDto::fromEntity)
                 .toList();
         return PageResponse.from(pageData, mapped);
+    }
+
+    private InternshipBatch findActiveBatchOrNull() {
+        try {
+            return batchService.findActiveOrLatestBatch();
+        } catch (ResourceNotFoundException ex) {
+            return null;
+        }
     }
 
     private ApplicationStatus parseOptionalApplicationStatus(String statusFilter) {

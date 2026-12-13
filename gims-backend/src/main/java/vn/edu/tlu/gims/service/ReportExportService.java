@@ -141,7 +141,7 @@ public class ReportExportService {
             Row r0 = gradeSheet.createRow(0);
             r0.setHeightInPoints(26);
             Cell titleCell = r0.createCell(0);
-            titleCell.setCellValue("TRƯỜNG ĐẠI HỌC THỦY LỢI — BẢNG ĐIỂM THỰC TẬP TỐT NGHIỆP");
+            titleCell.setCellValue("TRƯỜNG ĐẠI HỌC THỦY LỢI — KHOA CNTT — BẢNG ĐIỂM THỰC TẬP TỐT NGHIỆP");
             titleCell.setCellStyle(titleStyle);
             gradeSheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 12));
 
@@ -255,7 +255,7 @@ public class ReportExportService {
             Font cellFont = new Font(regularBf, 8.5f, Font.NORMAL, new Color(30, 41, 57));
             Font cellBoldFont = new Font(boldBf, 8.5f, Font.NORMAL, navyColor);
 
-            Paragraph pSchool = new Paragraph("TRƯỜNG ĐẠI HỌC THỦY LỢI — KHOA CÔNG TRÌNH", schoolFont);
+            Paragraph pSchool = new Paragraph("TRƯỜNG ĐẠI HỌC THỦY LỢI — KHOA CÔNG NGHỆ THÔNG TIN", schoolFont);
             pSchool.setAlignment(Element.ALIGN_CENTER);
             doc.add(pSchool);
 

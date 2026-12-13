@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../../api/axiosClient';
-import { applicationApi, majorApi, studentApi } from '../../api/gimsApi';
+import { applicationApi, studentApi } from '../../api/gimsApi';
 import Modal from '../../components/Modal';
 import Pagination from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
@@ -21,7 +21,6 @@ export default function DanhSachSinhVienPage() {
     totalElements: 0,
     totalPages: 0,
   });
-  const [majors, setMajors] = useState([]);
   const [lecturers, setLecturers] = useState([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [tableLoading, setTableLoading] = useState(false);
@@ -29,7 +28,6 @@ export default function DanhSachSinhVienPage() {
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [majorFilter, setMajorFilter] = useState('ALL');
   const [page, setPage] = useState(0);
   const [detailStudent, setDetailStudent] = useState(null);
   const [selectedLecturerId, setSelectedLecturerId] = useState('');
@@ -44,13 +42,11 @@ export default function DanhSachSinhVienPage() {
   }, [search]);
 
   const loadReferenceData = useCallback(async () => {
-    const [svList, majorList, lecturerList] = await Promise.all([
+    const [svList, lecturerList] = await Promise.all([
       studentApi.getAll(),
-      majorApi.getAll(),
       studentApi.getLecturers().catch(() => []),
     ]);
     setAllStudentsForStats(Array.isArray(svList) ? svList : []);
-    setMajors(Array.isArray(majorList) ? majorList : []);
     setLecturers(Array.isArray(lecturerList) ? lecturerList : []);
   }, []);
 
@@ -63,7 +59,6 @@ export default function DanhSachSinhVienPage() {
         size: PAGE_SIZE,
       };
       if (debouncedSearch) params.keyword = debouncedSearch;
-      if (majorFilter !== 'ALL') params.majorId = Number(majorFilter);
 
       const paged = await studentApi.getPaged(params);
       const nextContent = Array.isArray(paged?.content) ? paged.content : [];
@@ -81,7 +76,7 @@ export default function DanhSachSinhVienPage() {
       setTableLoading(false);
       setInitialLoading(false);
     }
-  }, [page, debouncedSearch, majorFilter]);
+  }, [page, debouncedSearch]);
 
   const loadData = useCallback(async () => {
     setErrorMsg('');
@@ -234,23 +229,6 @@ export default function DanhSachSinhVienPage() {
               }}
             />
           </div>
-          <select
-            className="form-select"
-            style={{ width: '220px' }}
-            aria-label="Lọc theo chuyên ngành"
-            value={majorFilter}
-            onChange={(e) => {
-              setMajorFilter(e.target.value);
-              setPage(0);
-            }}
-          >
-            <option value="ALL">Tất cả chuyên ngành</option>
-            {majors.map((m) => (
-              <option key={m.id} value={String(m.id)}>
-                {m.name}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
@@ -260,7 +238,7 @@ export default function DanhSachSinhVienPage() {
             <thead>
               <tr>
                 <th scope="col">Sinh viên</th>
-                <th scope="col">Chuyên ngành</th>
+                <th scope="col">Lớp</th>
                 <th scope="col">Doanh nghiệp</th>
                 <th scope="col">Tiến độ</th>
                 <th scope="col">Trạng thái</th>
@@ -283,7 +261,7 @@ export default function DanhSachSinhVienPage() {
                         {sv.studentCode}
                       </div>
                     </td>
-                    <td>{sv.majorName}</td>
+                    <td>{sv.className || '—'}</td>
                     <td>
                       <div className="font-semibold text-primary">
                         {sv.companyShortName || 'Chưa có'}

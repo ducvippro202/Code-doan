@@ -539,7 +539,7 @@ export default function HoSoCaNhanPage() {
                         id="profile-sv-skills"
                         type="text"
                         className="form-input"
-                        placeholder="VD: AutoCAD, HEC-RAS, GIS, MS Project"
+                        placeholder="VD: Java, Spring Boot, ReactJS, MySQL, Git"
                         value={form.skillsText || ''}
                         maxLength={500}
                         onChange={(e) => handleFieldChange('skillsText', e.target.value)}
@@ -585,7 +585,7 @@ export default function HoSoCaNhanPage() {
                         id="profile-dn-name"
                         type="text"
                         className="form-input"
-                        placeholder="VD: Viện Khoa học Thủy lợi Việt Nam"
+                        placeholder="VD: Công ty TNHH Phần mềm FPT"
                         value={form.companyName || ''}
                         aria-required="true"
                         required
@@ -601,7 +601,7 @@ export default function HoSoCaNhanPage() {
                         id="profile-dn-short"
                         type="text"
                         className="form-input"
-                        placeholder="VD: Viện KH Thủy lợi VN"
+                        placeholder="VD: FPT Software"
                         value={form.companyShortName || ''}
                         aria-required="true"
                         required

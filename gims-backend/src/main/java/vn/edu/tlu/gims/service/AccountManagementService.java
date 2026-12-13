@@ -127,8 +127,7 @@ public class AccountManagementService {
             throw new BusinessException("Mã số sinh viên \"" + studentCode + "\" đã tồn tại trong hệ thống");
         }
 
-        Major major = majorRepository.findById(req.getMajorId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên ngành ID=" + req.getMajorId()));
+        Major major = resolveMajor(req.getMajorId());
 
         String rawPassword = (req.getPassword() != null && !req.getPassword().isBlank())
                 ? req.getPassword()
@@ -174,8 +173,7 @@ public class AccountManagementService {
             throw new BusinessException("Mã số sinh viên \"" + studentCode + "\" đã tồn tại trong hệ thống");
         }
 
-        Major major = majorRepository.findById(req.getMajorId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên ngành ID=" + req.getMajorId()));
+        Major major = resolveMajor(req.getMajorId());
 
         String fullName = req.getFullName().trim();
         user.setFullName(fullName);
@@ -422,6 +420,21 @@ public class AccountManagementService {
         }
 
         return dto;
+    }
+
+    private Major resolveMajor(Long majorId) {
+        if (majorId != null) {
+            return majorRepository.findById(majorId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên ngành ID=" + majorId));
+        }
+        return majorRepository.findByCode("CNTT")
+                .orElseGet(() -> majorRepository.findAll().stream()
+                        .findFirst()
+                        .orElseGet(() -> majorRepository.save(new Major(
+                                "CNTT",
+                                "Công nghệ thông tin",
+                                "Đào tạo kỹ sư Công nghệ thông tin — Trường Đại học Thủy Lợi"
+                        ))));
     }
 
     private String extractAvatarLetter(String fullName) {

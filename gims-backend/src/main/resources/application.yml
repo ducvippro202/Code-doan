@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
 
 spring:
   application:
@@ -12,6 +12,12 @@ spring:
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 600000
   jpa:
     hibernate:
       ddl-auto: validate
@@ -41,4 +47,11 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   upload-dir: ${UPLOAD_DIR:./uploads}
-  seed-demo-data: ${SEED_DEMO_DATA:true}
+  seed-demo-data: ${SEED_DEMO_DATA:false}
+  init-admin:
+    username: ${INIT_ADMIN_USERNAME:GV102}
+    password: ${INIT_ADMIN_PASSWORD:123456}
+    full-name: ${INIT_ADMIN_FULL_NAME:TS. Trần Thị Bình}
+    email: ${INIT_ADMIN_EMAIL:binh.tt@tlu.edu.vn}
+    phone: ${INIT_ADMIN_PHONE:0912345102}
+    department: ${INIT_ADMIN_DEPARTMENT:Khoa Công nghệ thông tin – Trường Đại học Thủy Lợi}

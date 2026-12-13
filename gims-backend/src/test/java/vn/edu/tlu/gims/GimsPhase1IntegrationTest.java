@@ -113,6 +113,12 @@ class GimsPhase1IntegrationTest {
 
     @Test
     void testAuthAndRoleBasedAccessControl() throws Exception {
+        // Health check public không cần JWT -> 200 UP
+        mockMvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("UP"));
+
         // Sai mật khẩu -> 401
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -368,7 +374,7 @@ class GimsPhase1IntegrationTest {
         mockMvc.perform(get("/api/profile/me").header("Authorization", "Bearer " + svToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.studentCode").value("2051060123"))
-                .andExpect(jsonPath("$.data.majorName").value("Công trình Thủy lợi"));
+                .andExpect(jsonPath("$.data.majorName").value("Công nghệ thông tin"));
 
         mockMvc.perform(put("/api/profile/me")
                         .header("Authorization", "Bearer " + svToken)
@@ -502,15 +508,14 @@ class GimsPhase1IntegrationTest {
         mockMvc.perform(get("/api/accounts").header("Authorization", "Bearer " + dnToken))
                 .andExpect(status().isForbidden());
 
-        // 2. Khoa tạo tài khoản Sinh viên mới
+        // 2. Khoa tạo tài khoản Sinh viên mới KHÔNG cần truyền majorId -> tự động gắn Công nghệ thông tin
         String createStudentBody = """
                 {
                   "fullName": "Nguyễn Minh Khoa",
                   "username": "nguyenminhkhoa",
                   "password": "",
                   "studentCode": "2051060999",
-                  "majorId": 1,
-                  "className": "64CTTL3",
+                  "className": "64CNTT1",
                   "gpa": 3.45,
                   "email": "khoa.nm@e.tlu.edu.vn",
                   "phone": "0919888777"
@@ -523,6 +528,7 @@ class GimsPhase1IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.username").value("nguyenminhkhoa"))
                 .andExpect(jsonPath("$.data.role").value("SINHVIEN"))
+                .andExpect(jsonPath("$.data.majorName").value("Công nghệ thông tin"))
                 .andExpect(jsonPath("$.data.studentCode").value("2051060999"))
                 .andExpect(jsonPath("$.data.active").value(true))
                 .andReturn();

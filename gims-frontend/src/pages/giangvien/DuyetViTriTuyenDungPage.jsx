@@ -193,8 +193,8 @@ export default function DuyetViTriTuyenDungPage() {
 
               <div className="detail-meta-grid">
                 <div className="detail-meta-item">
-                  <span className="detail-meta-label">Chuyên ngành</span>
-                  <span className="detail-meta-value">{pos.majorName}</span>
+                  <span className="detail-meta-label">Lĩnh vực</span>
+                  <span className="detail-meta-value">{pos.fieldName || 'Công nghệ thông tin'}</span>
                 </div>
                 <div className="detail-meta-item">
                   <span className="detail-meta-label">Chỉ tiêu</span>

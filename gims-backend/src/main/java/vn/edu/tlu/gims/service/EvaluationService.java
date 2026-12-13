@@ -56,7 +56,10 @@ public class EvaluationService {
     public EvaluationDto getMyEvaluation(Long studentUserId) {
         Student student = studentRepository.findByUserId(studentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ sinh viên"));
-        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        InternshipBatch batch = findActiveBatchOrNull();
+        if (batch == null) {
+            return mapEvaluation(student, null, null);
+        }
         return buildDtoForStudent(student, batch);
     }
 
@@ -64,7 +67,10 @@ public class EvaluationService {
     public List<EvaluationDto> getCompanyEvaluations(Long companyUserId) {
         Company company = companyRepository.findByUserId(companyUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ doanh nghiệp"));
-        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        InternshipBatch batch = findActiveBatchOrNull();
+        if (batch == null) {
+            return Collections.emptyList();
+        }
 
         List<Application> apps = applicationRepository
                 .findApprovedByCompanyIdAndBatchIdWithStudentDetails(company.getId(), batch.getId());
@@ -137,10 +143,15 @@ public class EvaluationService {
 
     @Transactional(readOnly = true)
     public List<EvaluationDto> getFacultyEvaluations() {
-        InternshipBatch batch = batchService.findActiveOrLatestBatch();
+        InternshipBatch batch = findActiveBatchOrNull();
         List<Student> students = studentRepository.findAllWithUserAndMajorOrderByIdAsc();
         if (students.isEmpty()) {
             return Collections.emptyList();
+        }
+        if (batch == null) {
+            return students.stream()
+                    .map(sv -> mapEvaluation(sv, null, null))
+                    .toList();
         }
         List<Long> studentIds = students.stream().map(Student::getId).toList();
         Map<Long, Application> appByStudentId = applicationRepository
@@ -223,6 +234,14 @@ public class EvaluationService {
         if (v >= 7.0) return "Khá";
         if (v >= 5.0) return "Trung bình";
         return "Không đạt";
+    }
+
+    private InternshipBatch findActiveBatchOrNull() {
+        try {
+            return batchService.findActiveOrLatestBatch();
+        } catch (ResourceNotFoundException ex) {
+            return null;
+        }
     }
 
     private EvaluationDto buildDtoForStudent(Student student, InternshipBatch batch) {

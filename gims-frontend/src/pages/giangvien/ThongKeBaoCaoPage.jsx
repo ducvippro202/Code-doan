@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getApiErrorMessage } from '../../api/axiosClient';
-import { majorApi, reportApi, studentApi } from '../../api/gimsApi';
+import { reportApi, studentApi } from '../../api/gimsApi';
 import { useToast } from '../../context/ToastContext';
 import { calculateFinalScore } from '../../utils/helpers';
 
@@ -8,7 +8,6 @@ export default function ThongKeBaoCaoPage() {
   const { showToast } = useToast();
 
   const [students, setStudents] = useState([]);
-  const [majors, setMajors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [exportingExcel, setExportingExcel] = useState(false);
@@ -18,12 +17,8 @@ export default function ThongKeBaoCaoPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const [svList, majorList] = await Promise.all([
-        studentApi.getAll(),
-        majorApi.getAll(),
-      ]);
+      const svList = await studentApi.getAll();
       setStudents(Array.isArray(svList) ? svList : []);
-      setMajors(Array.isArray(majorList) ? majorList : []);
     } catch (error) {
       setErrorMsg(getApiErrorMessage(error));
     } finally {
@@ -36,14 +31,21 @@ export default function ThongKeBaoCaoPage() {
   }, [loadData]);
 
   const stats = useMemo(() => {
-    const byMajor = majors.map((major) => {
-      const list = students.filter((s) => s.majorId === major.id);
-      const avg =
-        list.length > 0
-          ? Math.round(list.reduce((sum, s) => sum + (s.progressPercent || 0), 0) / list.length)
-          : 0;
-      return { major: major.name, count: list.length, avg };
+    const classMap = new Map();
+    students.forEach((s) => {
+      const cls = (s.className || '').trim() || 'Chưa phân lớp';
+      if (!classMap.has(cls)) classMap.set(cls, []);
+      classMap.get(cls).push(s);
     });
+    const byClass = Array.from(classMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b, 'vi'))
+      .map(([className, list]) => {
+        const avg =
+          list.length > 0
+            ? Math.round(list.reduce((sum, s) => sum + (s.progressPercent || 0), 0) / list.length)
+            : 0;
+        return { className, count: list.length, avg };
+      });
 
     const activeCount = students.filter((s) => s.internStatus === 'IN_PROGRESS').length;
     const completedCount = students.filter((s) => s.internStatus === 'COMPLETED').length;
@@ -74,7 +76,7 @@ export default function ThongKeBaoCaoPage() {
 
     return {
       total: students.length,
-      byMajor,
+      byClass,
       activeCount,
       completedCount,
       watchCount,
@@ -85,7 +87,7 @@ export default function ThongKeBaoCaoPage() {
       hasFinalCount: finalScores.length,
       rankCounts,
     };
-  }, [students, majors]);
+  }, [students]);
 
   const handleExportPdf = async () => {
     setExportingPdf(true);
@@ -162,27 +164,33 @@ export default function ThongKeBaoCaoPage() {
       <div className="stats-two-col">
         <section className="card">
           <div className="card-header">
-            <h2 className="card-title">Tiến độ theo chuyên ngành</h2>
+            <h2 className="card-title">Tiến độ theo lớp (Ngành CNTT)</h2>
           </div>
           <div className="card-body">
-            {stats.byMajor.map((row) => (
-              <div key={row.major} className="bar-stat-item">
-                <div className="bar-stat-head">
-                  <span className="font-semibold text-primary">{row.major}</span>
-                  <span className="text-muted">
-                    {row.count} SV — {row.avg}%
-                  </span>
+            {stats.byClass.length === 0 ? (
+              <p className="text-muted" style={{ margin: 0 }}>
+                Chưa có sinh viên nào trong hệ thống.
+              </p>
+            ) : (
+              stats.byClass.map((row) => (
+                <div key={row.className} className="bar-stat-item">
+                  <div className="bar-stat-head">
+                    <span className="font-semibold text-primary">{row.className}</span>
+                    <span className="text-muted">
+                      {row.count} SV — {row.avg}%
+                    </span>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className={`progress-fill ${
+                        row.avg >= 60 ? 'is-high' : row.avg < 30 ? 'is-low' : ''
+                      }`}
+                      style={{ width: `${row.avg}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="progress-track">
-                  <div
-                    className={`progress-fill ${
-                      row.avg >= 60 ? 'is-high' : row.avg < 30 ? 'is-low' : ''
-                    }`}
-                    style={{ width: `${row.avg}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
 

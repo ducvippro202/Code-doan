@@ -54,10 +54,10 @@ export default function DangNhapPage() {
 
   const usernamePlaceholder =
     selectedRole === ROLES.SINHVIEN
-      ? 'Tên sinh viên không dấu (VD: nguyenvanan)'
+      ? 'Nhập tên đăng nhập sinh viên'
       : selectedRole === ROLES.DOANHNGHIEP
-      ? 'Tài khoản doanh nghiệp (VD: vienkhthuyloi)'
-      : 'Mã giảng viên / khoa (VD: GV102)';
+      ? 'Nhập tài khoản doanh nghiệp'
+      : 'Nhập mã giảng viên / khoa';
 
   return (
     <main className="login-page">
@@ -65,7 +65,9 @@ export default function DangNhapPage() {
         <img className="login-logo" src="/logo.png" alt="Logo Đại học Thủy Lợi" />
         <h1 className="login-university-vi">TRƯỜNG ĐẠI HỌC THỦY LỢI</h1>
         <p className="login-university-en">THUYLOI UNIVERSITY</p>
-        <p className="login-tagline">Hệ thống Quản lý Thực tập Tốt nghiệp</p>
+        <p className="login-tagline">
+          Hệ thống Quản lý Thực tập Tốt nghiệp — Khoa Công nghệ thông tin
+        </p>
       </section>
 
       <section className="login-panel" aria-label="Đăng nhập">
@@ -132,13 +134,6 @@ export default function DangNhapPage() {
           <button type="submit" className="login-submit-btn" disabled={submitting}>
             {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
-
-          <div className="login-demo-hint">
-            <strong>Tài khoản từ CSDL:</strong> Sinh viên dùng tên không dấu (VD:{' '}
-            <code>nguyenvanan</code> / <code>sinhvien123</code>); Doanh nghiệp:{' '}
-            <code>vienkhthuyloi</code> / <code>123456</code>; Giảng viên:{' '}
-            <code>GV102</code> / <code>123456</code>.
-          </div>
         </form>
 
         <p className="login-copyright">{new Date().getFullYear()} © Đại học Thủy Lợi</p>

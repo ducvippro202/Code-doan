@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../../api/axiosClient';
-import { batchApi, majorApi, positionApi } from '../../api/gimsApi';
+import { batchApi, positionApi } from '../../api/gimsApi';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
 import { BriefcaseIcon } from '../../components/Icons';
@@ -15,8 +15,7 @@ const POSITION_FIELDS = FIELD_OPTIONS.filter((f) => f !== 'Tất cả lĩnh vự
 
 const EMPTY_FORM = {
   title: '',
-  majorId: '',
-  fieldName: POSITION_FIELDS[0] || 'Thiết kế thủy lợi',
+  fieldName: POSITION_FIELDS[0] || 'Phát triển Web / Backend',
   quota: 3,
   location: 'Hà Nội',
   duration: '3 tháng',
@@ -32,7 +31,6 @@ export default function ViTriTuyenDungPage() {
   const navigate = useNavigate();
 
   const [positions, setPositions] = useState([]);
-  const [majors, setMajors] = useState([]);
   const [activeBatch, setActiveBatch] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -49,13 +47,11 @@ export default function ViTriTuyenDungPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const [posList, majorList, batchData] = await Promise.all([
+      const [posList, batchData] = await Promise.all([
         positionApi.getMyCompany(),
-        majorApi.getAll(),
         batchApi.getActive().catch(() => null),
       ]);
       setPositions(Array.isArray(posList) ? posList : []);
-      setMajors(Array.isArray(majorList) ? majorList : []);
       setActiveBatch(batchData);
     } catch (error) {
       setErrorMsg(getApiErrorMessage(error));
@@ -71,10 +67,7 @@ export default function ViTriTuyenDungPage() {
   const openCreateModal = () => {
     setEditingId(null);
     setEditingStatus(null);
-    setForm({
-      ...EMPTY_FORM,
-      majorId: majors[0]?.id ? String(majors[0].id) : '',
-    });
+    setForm({ ...EMPTY_FORM });
     setFormError('');
     setModalOpen(true);
   };
@@ -84,7 +77,6 @@ export default function ViTriTuyenDungPage() {
     setEditingStatus(pos.status);
     setForm({
       title: pos.title || '',
-      majorId: pos.majorId ? String(pos.majorId) : majors[0]?.id ? String(majors[0].id) : '',
       fieldName: pos.fieldName || POSITION_FIELDS[0],
       quota: pos.quota || 1,
       location: pos.location || 'Hà Nội',
@@ -104,10 +96,6 @@ export default function ViTriTuyenDungPage() {
       setFormError('Vui lòng nhập tên vị trí tuyển dụng.');
       return;
     }
-    if (!form.majorId) {
-      setFormError('Vui lòng chọn chuyên ngành đào tạo.');
-      return;
-    }
     const quotaNum = Number(form.quota);
     if (Number.isNaN(quotaNum) || quotaNum < 1) {
       setFormError('Chỉ tiêu phải lớn hơn hoặc bằng 1.');
@@ -116,7 +104,6 @@ export default function ViTriTuyenDungPage() {
 
     const payload = {
       title: form.title.trim(),
-      majorId: Number(form.majorId),
       fieldName: form.fieldName,
       quota: quotaNum,
       location: form.location.trim() || 'Hà Nội',
@@ -394,7 +381,7 @@ export default function ViTriTuyenDungPage() {
             <input
               id="pos-title"
               className="form-input"
-              placeholder="Ví dụ: Kỹ sư Thiết kế Thủy lợi"
+              placeholder="Ví dụ: Thực tập sinh Backend Java / Spring Boot"
               value={form.title}
               onChange={(e) => {
                 setForm({ ...form, title: e.target.value });
@@ -403,27 +390,9 @@ export default function ViTriTuyenDungPage() {
             />
           </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="pos-major">
-              Chuyên ngành đào tạo <span className="form-required">*</span>
-            </label>
-            <select
-              id="pos-major"
-              className="form-select"
-              value={form.majorId}
-              onChange={(e) => setForm({ ...form, majorId: e.target.value })}
-            >
-              {majors.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
+          <div className="form-group full-width">
             <label className="form-label" htmlFor="pos-field">
-              Nhóm lĩnh vực
+              Nhóm lĩnh vực CNTT
             </label>
             <select
               id="pos-field"
@@ -511,7 +480,7 @@ export default function ViTriTuyenDungPage() {
             <input
               id="pos-skills"
               className="form-input"
-              placeholder="AutoCAD, HEC-RAS, GIS"
+              placeholder="Java, Spring Boot, ReactJS, MySQL, Git"
               value={form.skillsText}
               onChange={(e) => setForm({ ...form, skillsText: e.target.value })}
             />

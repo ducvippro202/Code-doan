@@ -131,8 +131,7 @@ public class PositionService {
         if (!company.isApproved()) {
             throw new BusinessException("Doanh nghiệp đang tạm ngưng liên kết với Khoa, chưa thể đăng vị trí tuyển dụng mới");
         }
-        Major major = majorRepository.findById(req.getMajorId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên ngành ID=" + req.getMajorId()));
+        Major major = resolveMajor(req.getMajorId());
         InternshipBatch batch = batchService.findActiveOrLatestBatch();
 
         InternshipPosition pos = new InternshipPosition();
@@ -163,8 +162,7 @@ public class PositionService {
         if (!pos.getCompany().getId().equals(company.getId())) {
             throw new AccessDeniedException("Bạn không có quyền thao tác vị trí của doanh nghiệp khác");
         }
-        Major major = majorRepository.findById(req.getMajorId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên ngành ID=" + req.getMajorId()));
+        Major major = resolveMajor(req.getMajorId());
 
         long approvedCount = applicationRepository.countByPositionIdAndStatus(pos.getId(), ApplicationStatus.APPROVED);
         if (req.getQuota() < approvedCount) {
@@ -380,6 +378,21 @@ public class PositionService {
             return null;
         }
         return field.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private Major resolveMajor(Long majorId) {
+        if (majorId != null) {
+            return majorRepository.findById(majorId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên ngành ID=" + majorId));
+        }
+        return majorRepository.findByCode("CNTT")
+                .orElseGet(() -> majorRepository.findAll().stream()
+                        .findFirst()
+                        .orElseGet(() -> majorRepository.save(new Major(
+                                "CNTT",
+                                "Công nghệ thông tin",
+                                "Đào tạo kỹ sư Công nghệ thông tin — Trường Đại học Thủy Lợi"
+                        ))));
     }
 
     private String toLikePattern(String keyword) {
