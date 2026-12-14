@@ -71,7 +71,7 @@ export default function DangNhapPage() {
       </section>
 
       <section className="login-panel" aria-label="Đăng nhập">
-        <h2 className="login-panel-title">THUY LOI UNIVERSITY</h2>
+        <h2 className="login-panel-title">THUYLOI UNIVERSITY</h2>
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
           <span className="login-field-label">Bạn là:</span>
