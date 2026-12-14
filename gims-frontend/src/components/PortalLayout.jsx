@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { applicationApi, positionApi } from '../api/gimsApi';
+import { accountApi, applicationApi, positionApi } from '../api/gimsApi';
 import { ROLE_META, ROLES } from '../constants/roles';
 import { useAuth } from '../context/AuthContext';
 import NotificationBell from './NotificationBell';
@@ -29,6 +29,7 @@ export default function PortalLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingBadgeCount, setPendingBadgeCount] = useState(0);
+  const [pendingLecturerCount, setPendingLecturerCount] = useState(0);
 
   useEffect(() => {
     if (!currentUser) return undefined;
@@ -37,13 +38,26 @@ export default function PortalLayout() {
     const loadBadgeCount = async () => {
       try {
         if (currentUser.role === ROLES.GIANGVIEN) {
-          const list = await positionApi.getForFaculty('PENDING');
-          if (!cancelled) setPendingBadgeCount(Array.isArray(list) ? list.length : 0);
+          const [positions, lecturers] = await Promise.all([
+            positionApi.getForFaculty('PENDING'),
+            accountApi.getAll({ role: ROLES.GIANGVIEN }),
+          ]);
+          if (!cancelled) {
+            setPendingBadgeCount(Array.isArray(positions) ? positions.length : 0);
+            const pendingGv = Array.isArray(lecturers)
+              ? lecturers.filter((acc) => acc.lecturerApproved === false).length
+              : 0;
+            setPendingLecturerCount(pendingGv);
+          }
         } else if (currentUser.role === ROLES.DOANHNGHIEP) {
           const list = await applicationApi.getCompany({ status: 'PENDING' });
-          if (!cancelled) setPendingBadgeCount(Array.isArray(list) ? list.length : 0);
+          if (!cancelled) {
+            setPendingBadgeCount(Array.isArray(list) ? list.length : 0);
+            setPendingLecturerCount(0);
+          }
         } else {
           setPendingBadgeCount(0);
+          setPendingLecturerCount(0);
         }
       } catch {
         // Bỏ qua lỗi badge để không cản trở trang chính
@@ -155,6 +169,7 @@ export default function PortalLayout() {
         to: '/giangvien/quan-ly-tai-khoan',
         label: 'Tài khoản & Doanh nghiệp',
         icon: <UserPlusIcon />,
+        badge: pendingLecturerCount > 0 ? pendingLecturerCount : null,
       },
     ],
   };

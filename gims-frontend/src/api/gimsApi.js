@@ -16,6 +16,7 @@ async function downloadBinaryFile(url, fallbackFileName) {
 
 export const authApi = {
   login: (payload) => unwrap(axiosClient.post('/auth/login', payload)),
+  registerLecturer: (payload) => unwrap(axiosClient.post('/auth/register-lecturer', payload)),
   logout: () => unwrap(axiosClient.post('/auth/logout')),
   me: () => unwrap(axiosClient.get('/auth/me')),
   changePassword: (payload) => unwrap(axiosClient.post('/auth/change-password', payload)),
@@ -35,6 +36,8 @@ export const accountApi = {
   updateCompany: (userId, payload) => unwrap(axiosClient.put(`/accounts/companies/${userId}`, payload)),
   createLecturer: (payload) => unwrap(axiosClient.post('/accounts/lecturers', payload)),
   updateLecturer: (userId, payload) => unwrap(axiosClient.put(`/accounts/lecturers/${userId}`, payload)),
+  approveLecturer: (userId) => unwrap(axiosClient.post(`/accounts/lecturers/${userId}/approve`)),
+  rejectLecturer: (userId) => unwrap(axiosClient.delete(`/accounts/lecturers/${userId}/reject`)),
   toggleActive: (userId) => unwrap(axiosClient.patch(`/accounts/${userId}/toggle-active`)),
   resetPassword: (userId) => unwrap(axiosClient.post(`/accounts/${userId}/reset-password`)),
 };

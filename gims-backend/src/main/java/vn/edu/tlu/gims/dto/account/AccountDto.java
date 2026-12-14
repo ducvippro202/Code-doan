@@ -37,6 +37,7 @@ public class AccountDto {
     private String lecturerCode;
     private String degree;
     private String department;
+    private Boolean lecturerApproved;
 
     public AccountDto() {}
 
@@ -117,4 +118,7 @@ public class AccountDto {
 
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
+
+    public Boolean getLecturerApproved() { return lecturerApproved; }
+    public void setLecturerApproved(Boolean lecturerApproved) { this.lecturerApproved = lecturerApproved; }
 }

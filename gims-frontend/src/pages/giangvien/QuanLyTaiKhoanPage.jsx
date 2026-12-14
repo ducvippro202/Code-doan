@@ -92,13 +92,15 @@ export default function QuanLyTaiKhoanPage() {
   const [lecturerModalOpen, setLecturerModalOpen] = useState(false);
   const [editingLecturerUserId, setEditingLecturerUserId] = useState(null);
   const [lecturerForm, setLecturerForm] = useState(EMPTY_LECTURER_FORM);
+  const [lecturerUsernameTouched, setLecturerUsernameTouched] = useState(false);
   const [lecturerFormError, setLecturerFormError] = useState('');
   const [savingLecturer, setSavingLecturer] = useState(false);
 
-  // Xác nhận khóa / đặt lại mật khẩu / duyệt doanh nghiệp
+  // Xác nhận khóa / đặt lại mật khẩu / duyệt doanh nghiệp / từ chối yêu cầu giảng viên
   const [confirmToggleTarget, setConfirmToggleTarget] = useState(null);
   const [confirmResetTarget, setConfirmResetTarget] = useState(null);
   const [confirmCompanyApprove, setConfirmCompanyApprove] = useState(null);
+  const [confirmRejectLecturer, setConfirmRejectLecturer] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -170,13 +172,15 @@ export default function QuanLyTaiKhoanPage() {
   const counts = useMemo(() => {
     const students = accounts.filter((a) => a.role === ROLES.SINHVIEN);
     const lecturers = accounts.filter((a) => a.role === ROLES.GIANGVIEN);
-    const locked = accounts.filter((a) => !a.active).length;
+    const pendingLecturers = lecturers.filter((a) => a.lecturerApproved === false).length;
+    const locked = accounts.filter((a) => !a.active && a.lecturerApproved !== false).length;
     const approvedCompanies = companies.filter((c) => c.approved).length;
     return {
       students: students.length,
       companies: companies.length,
       approvedCompanies,
       lecturers: lecturers.length,
+      pendingLecturers,
       locked,
     };
   }, [accounts, companies]);
@@ -255,6 +259,7 @@ export default function QuanLyTaiKhoanPage() {
   const openCreateLecturer = () => {
     setEditingLecturerUserId(null);
     setLecturerForm(EMPTY_LECTURER_FORM);
+    setLecturerUsernameTouched(false);
     setLecturerFormError('');
     setLecturerModalOpen(true);
   };
@@ -271,6 +276,7 @@ export default function QuanLyTaiKhoanPage() {
       email: acc.email || '',
       phone: acc.phone || '',
     });
+    setLecturerUsernameTouched(true);
     setLecturerFormError('');
     setLecturerModalOpen(true);
   };
@@ -418,8 +424,8 @@ export default function QuanLyTaiKhoanPage() {
       setLecturerFormError('Vui lòng nhập đầy đủ Họ tên, Mã giảng viên và Tên đăng nhập.');
       return;
     }
-    if (!editingLecturerUserId && !/^[a-zA-Z0-9._-]{3,64}$/.test(username)) {
-      setLecturerFormError('Tên đăng nhập gồm 3–64 ký tự chữ không dấu, số, dấu chấm hoặc gạch dưới.');
+    if (!editingLecturerUserId && !/^[a-zA-Z0-9._@-]{3,64}$/.test(username)) {
+      setLecturerFormError('Tên đăng nhập gồm 3–64 ký tự (email @tlu.edu.vn hoặc mã giảng viên không dấu).');
       return;
     }
     if (!editingLecturerUserId && password && password.length < 6) {
@@ -520,6 +526,41 @@ export default function QuanLyTaiKhoanPage() {
     }
   };
 
+  const handleApproveLecturer = async (acc) => {
+    setBusyKey(`gv-${acc.userId}`);
+    try {
+      const approved = await accountApi.approveLecturer(acc.userId);
+      showToast(
+        `Đã phê duyệt tài khoản Giảng viên "${approved.fullName}" (${approved.username})`,
+        'success'
+      );
+      window.dispatchEvent(new Event('gims:refresh-badges'));
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể phê duyệt tài khoản giảng viên'), 'error');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleConfirmRejectLecturer = async () => {
+    if (!confirmRejectLecturer) return;
+    setBusyKey(`gv-${confirmRejectLecturer.userId}`);
+    try {
+      await accountApi.rejectLecturer(confirmRejectLecturer.userId);
+      showToast(
+        `Đã từ chối và xóa yêu cầu đăng ký của "${confirmRejectLecturer.fullName}"`,
+        'warning'
+      );
+      window.dispatchEvent(new Event('gims:refresh-badges'));
+      await loadData();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể từ chối yêu cầu đăng ký'), 'error');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   if (initialLoading) {
     return (
       <div className="page-state-card" role="status">
@@ -583,7 +624,11 @@ export default function QuanLyTaiKhoanPage() {
         <div className="metric-card">
           <div className="metric-label">Giảng viên / Khoa</div>
           <div className="metric-value text-primary">{counts.lecturers}</div>
-          <div className="metric-sub">MK mặc định: 123456</div>
+          <div className="metric-sub">
+            {counts.pendingLecturers > 0
+              ? `${counts.pendingLecturers} yêu cầu chờ duyệt · MK mặc định: 123456`
+              : 'MK mặc định: 123456'}
+          </div>
         </div>
         <div className="metric-card">
           <div className="metric-label">Tài khoản đang khóa</div>
@@ -593,6 +638,28 @@ export default function QuanLyTaiKhoanPage() {
           </div>
         </div>
       </div>
+
+      {/* Banner nhắc nếu có Giảng viên tự đăng ký đang chờ Khoa phê duyệt */}
+      {counts.pendingLecturers > 0 && (
+        <div className="pending-approval-banner" role="status">
+          <span>
+            Có <strong>{counts.pendingLecturers} yêu cầu đăng ký tài khoản Giảng viên</strong> mới
+            đang chờ Khoa phê duyệt.
+          </span>
+          {activeTab !== ROLES.GIANGVIEN && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setActiveTab(ROLES.GIANGVIEN);
+                setPage(0);
+              }}
+            >
+              Xem danh sách chờ duyệt
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 3 Tabs */}
       <div className="page-tabs" role="tablist" aria-label="Phân loại quản trị">
@@ -936,6 +1003,7 @@ export default function QuanLyTaiKhoanPage() {
               <tbody>
                 {visibleLecturers.map((acc) => {
                   const isSelf = currentUser && Number(currentUser.id) === Number(acc.userId);
+                  const isPendingApproval = acc.lecturerApproved === false;
                   return (
                     <tr key={acc.userId}>
                       <td>
@@ -966,39 +1034,66 @@ export default function QuanLyTaiKhoanPage() {
                         )}
                       </td>
                       <td className="text-center">
-                        <StatusBadge
-                          label={acc.active ? 'Hoạt động' : 'Đã khóa'}
-                          tone={acc.active ? 'success' : 'error'}
-                        />
+                        {isPendingApproval ? (
+                          <StatusBadge label="Chờ duyệt" tone="warning" />
+                        ) : (
+                          <StatusBadge
+                            label={acc.active ? 'Hoạt động' : 'Đã khóa'}
+                            tone={acc.active ? 'success' : 'error'}
+                          />
+                        )}
                       </td>
                       <td>
                         <div className="position-actions">
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => openEditLecturer(acc)}
-                          >
-                            Sửa
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            disabled={busyKey === `u-${acc.userId}`}
-                            onClick={() => setConfirmResetTarget(acc)}
-                          >
-                            Đặt lại MK
-                          </button>
-                          <button
-                            type="button"
-                            className={`btn btn-sm ${
-                              acc.active ? 'btn-danger-outline' : 'btn-success'
-                            }`}
-                            disabled={isSelf || busyKey === `u-${acc.userId}`}
-                            title={isSelf ? 'Không thể tự khóa tài khoản đang đăng nhập' : undefined}
-                            onClick={() => setConfirmToggleTarget(acc)}
-                          >
-                            {acc.active ? 'Khóa' : 'Mở khóa'}
-                          </button>
+                          {isPendingApproval ? (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-success btn-sm"
+                                disabled={busyKey === `gv-${acc.userId}`}
+                                onClick={() => handleApproveLecturer(acc)}
+                              >
+                                Duyệt
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger-outline btn-sm"
+                                disabled={busyKey === `gv-${acc.userId}`}
+                                onClick={() => setConfirmRejectLecturer(acc)}
+                              >
+                                Từ chối
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => openEditLecturer(acc)}
+                              >
+                                Sửa
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                disabled={busyKey === `u-${acc.userId}`}
+                                onClick={() => setConfirmResetTarget(acc)}
+                              >
+                                Đặt lại MK
+                              </button>
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${
+                                  acc.active ? 'btn-danger-outline' : 'btn-success'
+                                }`}
+                                disabled={isSelf || busyKey === `u-${acc.userId}`}
+                                title={isSelf ? 'Không thể tự khóa tài khoản đang đăng nhập' : undefined}
+                                onClick={() => setConfirmToggleTarget(acc)}
+                              >
+                                {acc.active ? 'Khóa' : 'Mở khóa'}
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1474,7 +1569,7 @@ export default function QuanLyTaiKhoanPage() {
             <input
               id="gv-code"
               className="form-input"
-              placeholder="VD: GV108"
+              placeholder="VD: GV209"
               value={lecturerForm.lecturerCode}
               aria-required="true"
               required
@@ -1483,7 +1578,30 @@ export default function QuanLyTaiKhoanPage() {
                 setLecturerForm((prev) => ({
                   ...prev,
                   lecturerCode: code,
-                  username: editingLecturerUserId ? prev.username : code,
+                }));
+              }}
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor="gv-email">
+              Email trường (@tlu.edu.vn)
+            </label>
+            <input
+              id="gv-email"
+              type="email"
+              className="form-input"
+              placeholder="VD: dungnv@tlu.edu.vn"
+              value={lecturerForm.email}
+              onChange={(e) => {
+                const emailVal = e.target.value;
+                setLecturerForm((prev) => ({
+                  ...prev,
+                  email: emailVal,
+                  username:
+                    editingLecturerUserId || lecturerUsernameTouched
+                      ? prev.username
+                      : emailVal.trim().toLowerCase(),
                 }));
               }}
             />
@@ -1496,10 +1614,13 @@ export default function QuanLyTaiKhoanPage() {
             <input
               id="gv-username"
               className="form-input"
-              placeholder="VD: GV108"
+              placeholder="VD: dungnv@tlu.edu.vn"
               value={lecturerForm.username}
               disabled={Boolean(editingLecturerUserId)}
-              onChange={(e) => setLecturerForm({ ...lecturerForm, username: e.target.value })}
+              onChange={(e) => {
+                setLecturerUsernameTouched(true);
+                setLecturerForm({ ...lecturerForm, username: e.target.value });
+              }}
             />
           </div>
 
@@ -1558,20 +1679,6 @@ export default function QuanLyTaiKhoanPage() {
               onChange={(e) => setLecturerForm({ ...lecturerForm, department: e.target.value })}
             />
           </div>
-
-          <div className="form-group full-width">
-            <label className="form-label" htmlFor="gv-email">
-              Email giảng viên
-            </label>
-            <input
-              id="gv-email"
-              type="email"
-              className="form-input"
-              placeholder="VD: dung.nv@tlu.edu.vn"
-              value={lecturerForm.email}
-              onChange={(e) => setLecturerForm({ ...lecturerForm, email: e.target.value })}
-            />
-          </div>
         </form>
       </Modal>
 
@@ -1623,6 +1730,16 @@ export default function QuanLyTaiKhoanPage() {
         }
         confirmLabel={confirmCompanyApprove?.approved ? 'Tạm ngưng' : 'Duyệt hợp tác'}
         danger={confirmCompanyApprove?.approved}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmRejectLecturer)}
+        onClose={() => setConfirmRejectLecturer(null)}
+        onConfirm={handleConfirmRejectLecturer}
+        title={`Từ chối yêu cầu đăng ký "${confirmRejectLecturer?.fullName}"?`}
+        description={`Yêu cầu đăng ký với email "${confirmRejectLecturer?.username}" sẽ bị xóa khỏi hệ thống. Người đăng ký sẽ không thể truy cập và email này có thể đăng ký lại nếu cần.`}
+        confirmLabel="Từ chối và xóa"
+        danger
       />
     </div>
   );

@@ -23,6 +23,9 @@ public class Lecturer {
     @Column(length = 150)
     private String department;
 
+    @Column(nullable = false)
+    private boolean approved = true;
+
     public Lecturer() {}
 
     public Long getId() { return id; }
@@ -39,4 +42,7 @@ public class Lecturer {
 
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
+
+    public boolean isApproved() { return approved; }
+    public void setApproved(boolean approved) { this.approved = approved; }
 }

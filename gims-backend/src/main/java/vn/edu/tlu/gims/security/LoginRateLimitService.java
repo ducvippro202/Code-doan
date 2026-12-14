@@ -21,6 +21,7 @@ public class LoginRateLimitService {
 
     private final Map<String, Deque<Instant>> accountFailures = new ConcurrentHashMap<>();
     private final Map<String, Deque<Instant>> ipFailures = new ConcurrentHashMap<>();
+    private final Map<String, Deque<Instant>> registerAttemptsByIp = new ConcurrentHashMap<>();
 
     public LoginRateLimitService(
             @Value("${app.security.login-rate-limit.max-attempts-per-account:5}") int maxAttemptsPerAccount,
@@ -57,9 +58,23 @@ public class LoginRateLimitService {
         accountFailures.remove(buildAccountKey(ipKey, username));
     }
 
+    public void checkRegisterAllowed(String clientIp) {
+        Instant now = Instant.now();
+        String ipKey = normalizeIp(clientIp);
+        checkBucket(registerAttemptsByIp.get(ipKey), maxAttemptsPerAccount, now,
+                "Bạn đã gửi quá nhiều yêu cầu đăng ký tài khoản. Vui lòng thử lại sau %d giây.");
+    }
+
+    public void recordRegisterAttempt(String clientIp) {
+        Instant now = Instant.now();
+        String ipKey = normalizeIp(clientIp);
+        addAttempt(registerAttemptsByIp, ipKey, now);
+    }
+
     public void clearAll() {
         accountFailures.clear();
         ipFailures.clear();
+        registerAttemptsByIp.clear();
     }
 
     private void checkBucket(Deque<Instant> bucket, int limit, Instant now, String messageTemplate) {

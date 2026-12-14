@@ -9,7 +9,7 @@ public class CreateLecturerAccountRequest {
     private String fullName;
 
     @NotBlank(message = "Tên đăng nhập không được để trống")
-    @Pattern(regexp = "^[a-zA-Z0-9._-]{3,64}$", message = "Tên đăng nhập gồm 3–64 ký tự chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang")
+    @Pattern(regexp = "^[a-zA-Z0-9._@-]{3,64}$", message = "Tên đăng nhập gồm 3–64 ký tự (email @tlu.edu.vn hoặc mã giảng viên không dấu)")
     private String username;
 
     @Pattern(regexp = "^$|.{6,100}", message = "Mật khẩu phải từ 6 đến 100 ký tự (hoặc để trống để dùng mặc định)")

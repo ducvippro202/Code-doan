@@ -9,6 +9,7 @@ import vn.edu.tlu.gims.dto.account.*;
 import vn.edu.tlu.gims.dto.common.PageResponse;
 import vn.edu.tlu.gims.entity.*;
 import vn.edu.tlu.gims.entity.enums.InternStatus;
+import vn.edu.tlu.gims.entity.enums.NotificationType;
 import vn.edu.tlu.gims.entity.enums.Role;
 import vn.edu.tlu.gims.exception.BusinessException;
 import vn.edu.tlu.gims.exception.ResourceNotFoundException;
@@ -32,6 +33,7 @@ public class AccountManagementService {
     private final LecturerRepository lecturerRepository;
     private final MajorRepository majorRepository;
     private final PasswordEncoder passwordEncoder;
+    private final NotificationService notificationService;
 
     public AccountManagementService(
             UserRepository userRepository,
@@ -39,7 +41,8 @@ public class AccountManagementService {
             CompanyRepository companyRepository,
             LecturerRepository lecturerRepository,
             MajorRepository majorRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            NotificationService notificationService
     ) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
@@ -47,6 +50,7 @@ public class AccountManagementService {
         this.lecturerRepository = lecturerRepository;
         this.majorRepository = majorRepository;
         this.passwordEncoder = passwordEncoder;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -120,7 +124,7 @@ public class AccountManagementService {
         String studentCode = req.getStudentCode().trim();
         String fullName = req.getFullName().trim();
 
-        if (userRepository.existsByUsername(username)) {
+        if (userRepository.existsByUsernameIgnoreCase(username)) {
             throw new BusinessException("Tên đăng nhập \"" + username + "\" đã tồn tại trong hệ thống");
         }
         if (studentRepository.existsByStudentCode(studentCode)) {
@@ -197,7 +201,7 @@ public class AccountManagementService {
         String companyName = req.getCompanyName().trim();
         String shortName = req.getCompanyShortName().trim();
 
-        if (userRepository.existsByUsername(username)) {
+        if (userRepository.existsByUsernameIgnoreCase(username)) {
             throw new BusinessException("Tên đăng nhập \"" + username + "\" đã tồn tại trong hệ thống");
         }
         if (companyRepository.findByName(companyName).isPresent()) {
@@ -272,11 +276,12 @@ public class AccountManagementService {
 
     @Transactional
     public AccountDto createLecturerAccount(CreateLecturerAccountRequest req) {
-        String username = req.getUsername().trim();
+        String rawUsername = req.getUsername().trim();
+        String username = rawUsername.contains("@") ? rawUsername.toLowerCase(Locale.ROOT) : rawUsername;
         String lecturerCode = req.getLecturerCode().trim().toUpperCase(Locale.ROOT);
         String fullName = req.getFullName().trim();
 
-        if (userRepository.existsByUsername(username)) {
+        if (userRepository.existsByUsernameIgnoreCase(username)) {
             throw new BusinessException("Tên đăng nhập \"" + username + "\" đã tồn tại trong hệ thống");
         }
         if (lecturerRepository.existsByLecturerCode(lecturerCode)) {
@@ -287,11 +292,16 @@ public class AccountManagementService {
                 ? req.getPassword()
                 : DEFAULT_LECTURER_PASSWORD;
 
+        String email = normalizeNullable(req.getEmail());
+        if (email == null && username.contains("@")) {
+            email = username;
+        }
+
         User user = new User(
                 username,
                 passwordEncoder.encode(rawPassword),
                 fullName,
-                normalizeNullable(req.getEmail()),
+                email,
                 Role.GIANGVIEN
         );
         user.setPhone(normalizeNullable(req.getPhone()));
@@ -302,6 +312,7 @@ public class AccountManagementService {
         lecturer.setLecturerCode(lecturerCode);
         lecturer.setDegree(normalizeNullable(req.getDegree()));
         lecturer.setDepartment(normalizeNullable(req.getDepartment()));
+        lecturer.setApproved(true);
         lecturer = lecturerRepository.save(lecturer);
 
         return toDto(user, null, null, lecturer);
@@ -336,12 +347,59 @@ public class AccountManagementService {
     }
 
     @Transactional
+    public AccountDto approveLecturerAccount(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản ID=" + userId));
+        if (user.getRole() != Role.GIANGVIEN) {
+            throw new BusinessException("Tài khoản này không thuộc vai trò Giảng viên / Khoa");
+        }
+        Lecturer lecturer = lecturerRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ giảng viên"));
+
+        lecturer.setApproved(true);
+        user.setActive(true);
+        user = userRepository.save(user);
+        lecturer = lecturerRepository.save(lecturer);
+
+        notificationService.notifyUser(
+                user,
+                "Tài khoản Giảng viên đã được phê duyệt",
+                "Khoa Công nghệ thông tin đã phê duyệt tài khoản \"" + user.getUsername()
+                        + "\". Bạn đã có thể sử dụng đầy đủ chức năng của hệ thống GIMS.",
+                NotificationType.APPROVAL
+        );
+        return toDto(user, null, null, lecturer);
+    }
+
+    @Transactional
+    public void rejectLecturerAccount(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản ID=" + userId));
+        if (user.getRole() != Role.GIANGVIEN) {
+            throw new BusinessException("Tài khoản này không thuộc vai trò Giảng viên / Khoa");
+        }
+        Lecturer lecturer = lecturerRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ giảng viên"));
+        if (lecturer.isApproved()) {
+            throw new BusinessException("Chỉ có thể từ chối yêu cầu đăng ký chưa được phê duyệt. Với tài khoản đã hoạt động, hãy dùng thao tác Khóa.");
+        }
+        lecturerRepository.delete(lecturer);
+        userRepository.delete(user);
+    }
+
+    @Transactional
     public AccountDto toggleAccountActive(Long userId, Long currentUserId) {
         if (userId.equals(currentUserId)) {
             throw new BusinessException("Bạn không thể tự khóa tài khoản đang đăng nhập của chính mình");
         }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản ID=" + userId));
+        Lecturer lecturer = user.getRole() == Role.GIANGVIEN
+                ? lecturerRepository.findByUserId(user.getId()).orElse(null) : null;
+        if (lecturer != null && !lecturer.isApproved()) {
+            throw new BusinessException("Tài khoản giảng viên này đang chờ duyệt. Vui lòng dùng thao tác Duyệt hoặc Từ chối.");
+        }
+
         user.setActive(!user.isActive());
         user = userRepository.save(user);
 
@@ -349,8 +407,6 @@ public class AccountManagementService {
                 ? studentRepository.findByUserId(user.getId()).orElse(null) : null;
         Company company = user.getRole() == Role.DOANHNGHIEP
                 ? companyRepository.findByUserId(user.getId()).orElse(null) : null;
-        Lecturer lecturer = user.getRole() == Role.GIANGVIEN
-                ? lecturerRepository.findByUserId(user.getId()).orElse(null) : null;
         return toDto(user, student, company, lecturer);
     }
 
@@ -358,6 +414,14 @@ public class AccountManagementService {
     public String resetDefaultPassword(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản ID=" + userId));
+        if (user.getRole() == Role.GIANGVIEN) {
+            boolean unapproved = lecturerRepository.findByUserId(user.getId())
+                    .map(l -> !l.isApproved())
+                    .orElse(false);
+            if (unapproved) {
+                throw new BusinessException("Không thể đặt lại mật khẩu cho tài khoản giảng viên chưa được phê duyệt");
+            }
+        }
         String defaultPass = user.getRole() == Role.SINHVIEN
                 ? DEFAULT_STUDENT_PASSWORD
                 : user.getRole() == Role.GIANGVIEN
@@ -417,6 +481,7 @@ public class AccountManagementService {
             dto.setLecturerCode(lecturer.getLecturerCode());
             dto.setDegree(lecturer.getDegree());
             dto.setDepartment(lecturer.getDepartment());
+            dto.setLecturerApproved(lecturer.isApproved());
         }
 
         return dto;

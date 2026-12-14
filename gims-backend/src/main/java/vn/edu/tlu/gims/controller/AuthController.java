@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import vn.edu.tlu.gims.dto.auth.ChangePasswordRequest;
 import vn.edu.tlu.gims.dto.auth.LoginRequest;
 import vn.edu.tlu.gims.dto.auth.LoginResponse;
+import vn.edu.tlu.gims.dto.auth.RegisterLecturerRequest;
 import vn.edu.tlu.gims.dto.common.ApiResponse;
 import vn.edu.tlu.gims.exception.BusinessException;
 import vn.edu.tlu.gims.security.GimsUserDetails;
@@ -57,6 +58,21 @@ public class AuthController {
             loginRateLimitService.recordFailure(clientIp, request.getUsername());
             throw ex;
         }
+    }
+
+    @PostMapping("/auth/register-lecturer")
+    public ApiResponse<Map<String, String>> registerLecturer(
+            @Valid @RequestBody RegisterLecturerRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        String clientIp = httpRequest.getRemoteAddr();
+        loginRateLimitService.checkRegisterAllowed(clientIp);
+        loginRateLimitService.recordRegisterAttempt(clientIp);
+        Map<String, String> result = authService.registerLecturer(request);
+        return ApiResponse.ok(
+                "Đã gửi yêu cầu đăng ký tài khoản Giảng viên. Vui lòng chờ Khoa phê duyệt trước khi đăng nhập.",
+                result
+        );
     }
 
     @PostMapping("/auth/logout")

@@ -87,6 +87,18 @@ public class AccountManagementController {
                 accountService.updateLecturerAccount(userId, request));
     }
 
+    @PostMapping("/lecturers/{userId}/approve")
+    public ApiResponse<AccountDto> approveLecturer(@PathVariable Long userId) {
+        return ApiResponse.ok("Đã phê duyệt tài khoản giảng viên",
+                accountService.approveLecturerAccount(userId));
+    }
+
+    @DeleteMapping("/lecturers/{userId}/reject")
+    public ApiResponse<Void> rejectLecturer(@PathVariable Long userId) {
+        accountService.rejectLecturerAccount(userId);
+        return ApiResponse.ok("Đã từ chối và xóa yêu cầu đăng ký giảng viên", null);
+    }
+
     @PatchMapping("/{userId}/toggle-active")
     public ApiResponse<AccountDto> toggleActive(
             @PathVariable Long userId,

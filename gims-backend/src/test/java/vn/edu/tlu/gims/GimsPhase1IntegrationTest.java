@@ -866,10 +866,10 @@ class GimsPhase1IntegrationTest {
                         .content("{\"internStatus\":\"NEEDS_ATTENTION\"}"))
                 .andExpect(status().isForbidden());
 
-        // 4. Lấy danh sách giảng viên (2 GV: GV102 & GV105) và phân công lại GVHD cho hồ sơ 2 (Trần Thị Hương)
+        // 4. Lấy danh sách giảng viên (GV102, GV105 + 8 GV Khoa CNTT = 10 GV đã duyệt) và phân công lại GVHD cho hồ sơ 2 (Trần Thị Hương)
         mockMvc.perform(get("/api/students/lecturers").header("Authorization", "Bearer " + gvToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", hasSize(2)));
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(10))));
 
         mockMvc.perform(patch("/api/applications/2/lecturer")
                         .header("Authorization", "Bearer " + gvToken)
@@ -1274,5 +1274,146 @@ class GimsPhase1IntegrationTest {
 
         // Tài khoản khác vẫn đăng nhập bình thường (không bị khóa oan theo tài khoản khác)
         loginAndGetToken("nguyenvanan", "sinhvien123", "SINHVIEN");
+    }
+
+    @Test
+    void testLecturerSelfRegistrationApprovalRejectAndDepartmentAccounts() throws Exception {
+        // 1. 8 tài khoản giảng viên Khoa CNTT khởi tạo sẵn đăng nhập được bằng email @tlu.edu.vn (kể cả không phân biệt hoa thường) và mật khẩu 123456
+        String hanhToken = loginAndGetToken("hanh.nguyenvan1959@tlu.edu.vn", "123456", "GIANGVIEN");
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + hanhToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("PGS. TS Nguyễn Văn Hạnh"))
+                .andExpect(jsonPath("$.data.username").value("hanh.nguyenvan1959@tlu.edu.vn"));
+
+        String tuanToken = loginAndGetToken("TuanLA@tlu.edu.vn", "123456", "GIANGVIEN");
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + tuanToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("TS. Lý Anh Tuấn"));
+
+        // 2. Từ chối tự đăng ký nếu không dùng email trường @tlu.edu.vn
+        mockMvc.perform(post("/api/auth/register-lecturer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "Người lạ",
+                                  "email": "nguoilaa@gmail.com",
+                                  "password": "password123"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("@tlu.edu.vn")));
+
+        // 3. Giảng viên mới tự đăng ký bằng email @tlu.edu.vn -> trạng thái PENDING_APPROVAL
+        MvcResult regRes = mockMvc.perform(post("/api/auth/register-lecturer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "TS. Hoàng Văn Nam",
+                                  "email": "NamHV@tlu.edu.vn",
+                                  "password": "matkhauMoi123",
+                                  "degree": "TS.",
+                                  "phone": "0912999888"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("namhv@tlu.edu.vn"))
+                .andExpect(jsonPath("$.data.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.data.lecturerCode", not(emptyOrNullString())))
+                .andReturn();
+
+        String registeredUsername = objectMapper.readTree(regRes.getResponse().getContentAsString())
+                .path("data").path("username").asText();
+
+        // 4. Trước khi Khoa duyệt: KHÔNG được đăng nhập (báo rõ đang chờ duyệt)
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"namhv@tlu.edu.vn\",\"password\":\"matkhauMoi123\",\"role\":\"GIANGVIEN\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("chờ Khoa xét duyệt")));
+
+        // 5. Khoa tra cứu tài khoản chờ duyệt -> lecturerApproved=false, không xuất hiện trong /api/students/lecturers
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+        MvcResult pendingLookup = mockMvc.perform(get("/api/accounts")
+                        .param("role", "GIANGVIEN")
+                        .param("keyword", registeredUsername)
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].lecturerApproved").value(false))
+                .andExpect(jsonPath("$.data[0].active").value(false))
+                .andReturn();
+
+        Long pendingUserId = objectMapper.readTree(pendingLookup.getResponse().getContentAsString())
+                .path("data").get(0).path("userId").asLong();
+        Long pendingLecturerId = objectMapper.readTree(pendingLookup.getResponse().getContentAsString())
+                .path("data").get(0).path("lecturerId").asLong();
+
+        // Không xuất hiện trong danh sách GVHD hoạt động và không cho gán làm GVHD
+        mockMvc.perform(get("/api/students/lecturers").header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id==" + pendingLecturerId + ")]", hasSize(0)));
+
+        mockMvc.perform(patch("/api/applications/2/lecturer")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lecturerId\":" + pendingLecturerId + "}"))
+                .andExpect(status().isBadRequest());
+
+        // Không thể bật/tắt khóa khi chưa duyệt
+        mockMvc.perform(patch("/api/accounts/" + pendingUserId + "/toggle-active")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isBadRequest());
+
+        // 6. Khoa phê duyệt tài khoản -> đăng nhập thành công & nhận thông báo chào mừng
+        mockMvc.perform(post("/api/accounts/lecturers/" + pendingUserId + "/approve")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.lecturerApproved").value(true))
+                .andExpect(jsonPath("$.data.active").value(true));
+
+        String namToken = loginAndGetToken("namhv@tlu.edu.vn", "matkhauMoi123", "GIANGVIEN");
+        mockMvc.perform(get("/api/notifications/my").header("Authorization", "Bearer " + namToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[?(@.title=='Tài khoản Giảng viên đã được phê duyệt')]", hasSize(1)));
+
+        // Không được từ chối (xóa) tài khoản đã được duyệt
+        mockMvc.perform(delete("/api/accounts/lecturers/" + pendingUserId + "/reject")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isBadRequest());
+
+        // 7. Luồng Khoa từ chối yêu cầu đăng ký giả/sai -> xóa sạch & giải phóng email
+        mockMvc.perform(post("/api/auth/register-lecturer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "Giả mạo test",
+                                  "email": "spamtest@tlu.edu.vn",
+                                  "password": "password123",
+                                  "lecturerCode": "GV998"
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        MvcResult spamLookup = mockMvc.perform(get("/api/accounts")
+                        .param("role", "GIANGVIEN")
+                        .param("keyword", "spamtest@tlu.edu.vn")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andReturn();
+        Long spamUserId = objectMapper.readTree(spamLookup.getResponse().getContentAsString())
+                .path("data").get(0).path("userId").asLong();
+
+        mockMvc.perform(delete("/api/accounts/lecturers/" + spamUserId + "/reject")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk());
+
+        // Sau khi từ chối, email đó được giải phóng và biến mất khỏi danh sách
+        mockMvc.perform(get("/api/accounts")
+                        .param("role", "GIANGVIEN")
+                        .param("keyword", "spamtest@tlu.edu.vn")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
     }
 }

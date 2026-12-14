@@ -18,8 +18,9 @@ public class GimsUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy tài khoản: " + username));
+        String normalized = username == null ? "" : username.trim();
+        User user = userRepository.findByUsernameIgnoreCase(normalized)
+                .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy tài khoản: " + normalized));
         return new GimsUserDetails(user);
     }
 }

@@ -303,6 +303,9 @@ public class ApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ đăng ký ID=" + applicationId));
         Lecturer lecturer = lecturerRepository.findById(lecturerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giảng viên hướng dẫn ID=" + lecturerId));
+        if (!lecturer.isApproved() || lecturer.getUser() == null || !lecturer.getUser().isActive()) {
+            throw new BusinessException("Không thể phân công giảng viên chưa được duyệt hoặc đang bị khóa");
+        }
 
         app.setLecturer(lecturer);
         Application saved = applicationRepository.save(app);
@@ -324,7 +327,7 @@ public class ApplicationService {
     }
 
     private Optional<Lecturer> pickDefaultLecturer(Long batchId) {
-        List<Lecturer> lecturers = lecturerRepository.findAll();
+        List<Lecturer> lecturers = lecturerRepository.findAllApprovedActiveWithUserOrderByIdAsc();
         if (lecturers.isEmpty()) {
             return Optional.empty();
         }

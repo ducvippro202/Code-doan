@@ -132,7 +132,7 @@ public class StudentQueryService {
 
     @Transactional(readOnly = true)
     public List<LecturerDto> getAllLecturers() {
-        return lecturerRepository.findAllWithUserOrderByIdAsc().stream()
+        return lecturerRepository.findAllApprovedActiveWithUserOrderByIdAsc().stream()
                 .map(LecturerDto::fromEntity)
                 .toList();
     }

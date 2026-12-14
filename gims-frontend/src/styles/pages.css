@@ -174,6 +174,76 @@
   text-align: center;
 }
 
+.login-register-row {
+  margin-top: var(--gims-space-4);
+  padding-top: var(--gims-space-4);
+  border-top: 1px solid var(--gims-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gims-space-2);
+  font-size: 13px;
+  color: var(--gims-text-secondary);
+}
+
+.login-register-link {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--gims-radius-sm);
+  background: transparent;
+  color: var(--gims-text-link);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--gims-transition-state), background var(--gims-transition-state);
+}
+
+.login-register-link:hover {
+  color: var(--gims-interactive-accent-hover);
+  text-decoration: underline;
+}
+
+.login-register-link:focus-visible {
+  outline: 2px solid var(--gims-border-focus);
+  outline-offset: 2px;
+}
+
+.login-success-alert {
+  margin-bottom: var(--gims-space-3);
+  padding: var(--gims-space-3);
+  border-radius: var(--gims-radius-md);
+  background: var(--gims-status-success-bg);
+  border: 1px solid var(--gims-status-success-border);
+  color: var(--gims-status-success-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.register-info-note {
+  padding: var(--gims-space-3);
+  border-radius: var(--gims-radius-md);
+  background: var(--gims-status-info-bg);
+  border: 1px solid var(--gims-status-info-border);
+  color: var(--gims-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pending-approval-banner {
+  margin-bottom: var(--gims-space-4);
+  padding: var(--gims-space-3) var(--gims-space-4);
+  border-radius: var(--gims-radius-md);
+  background: var(--gims-status-warning-bg);
+  border: 1px solid var(--gims-status-warning-border);
+  color: var(--gims-status-warning-text);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gims-space-3);
+  flex-wrap: wrap;
+}
+
 /* ---- DANH SÁCH VỊ TRÍ THỰC TẬP (Sinh viên / Doanh nghiệp / Khoa) ---- */
 .positions-stack {
   display: flex;

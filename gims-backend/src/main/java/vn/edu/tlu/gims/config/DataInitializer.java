@@ -103,18 +103,20 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        // 1. Khởi tạo tối thiểu bắt buộc (luôn chạy khi DB trống, kể cả khi tắt dữ liệu mẫu):
+        // 1. Khởi tạo tối thiểu bắt buộc (luôn chạy kể cả khi tắt dữ liệu mẫu):
         //    - Duy nhất ngành Công nghệ thông tin (CNTT)
-        //    - 1 tài khoản Giảng viên / Khoa quản trị ban đầu (mặc định GV102)
+        //    - Tài khoản Khoa ban đầu (mặc định GV102) + 8 tài khoản giảng viên Khoa CNTT (email @tlu.edu.vn)
         Major mCntt = ensureDefaultMajor();
         Lecturer gvBinh = ensureInitialFacultyAccount();
 
         if (!seedEnabled) {
-            log.info("GIMS chạy ở chế độ sạch (SEED_DEMO_DATA=false): chỉ khởi tạo ngành '{}' và tài khoản Khoa '{}'.",
+            ensureDepartmentLecturers();
+            log.info("GIMS chạy ở chế độ sạch (SEED_DEMO_DATA=false): đã sẵn sàng ngành '{}', tài khoản Khoa '{}' và danh sách giảng viên Khoa CNTT.",
                     mCntt.getName(), initAdminUsername);
             return;
         }
         if (studentRepository.count() > 0) {
+            ensureDepartmentLecturers();
             ensureDemoSubmissionFiles();
             return;
         }
@@ -137,7 +139,11 @@ public class DataInitializer implements CommandLineRunner {
         gvCuong.setLecturerCode("GV105");
         gvCuong.setDegree("ThS.");
         gvCuong.setDepartment("Khoa Công nghệ thông tin – Trường Đại học Thủy Lợi");
+        gvCuong.setApproved(true);
         gvCuong = lecturerRepository.save(gvCuong);
+
+        // Khởi tạo thêm 8 tài khoản giảng viên Khoa CNTT (email @tlu.edu.vn, mật khẩu mặc định 123456)
+        ensureDepartmentLecturers();
 
         // 3. Doanh nghiệp (mật khẩu: 123456)
         Company cVawr = createCompany("vienkhthuyloi", staffHash, "Viện Khoa học Thủy lợi Việt Nam", "Viện KH Thủy lợi VN",
@@ -378,8 +384,47 @@ public class DataInitializer implements CommandLineRunner {
                     lecturer.setLecturerCode(initAdminUsername);
                     lecturer.setDegree("TS.");
                     lecturer.setDepartment(initAdminDepartment);
+                    lecturer.setApproved(true);
                     return lecturerRepository.save(lecturer);
                 });
+    }
+
+    private void ensureDepartmentLecturers() {
+        String defaultPassHash = passwordEncoder.encode("123456");
+        String cnttDept = "Khoa Công nghệ thông tin – Trường Đại học Thủy Lợi";
+
+        String[][] facultyList = new String[][]{
+                {"GV201", "PGS.TS.", "PGS. TS Nguyễn Văn Hạnh", "hanh.nguyenvan1959@tlu.edu.vn"},
+                {"GV202", "TS.", "TS. Lý Anh Tuấn", "tuanla@tlu.edu.vn"},
+                {"GV203", "TS.", "TS. Nguyễn Thị Phương Dung", "dungntp@tlu.edu.vn"},
+                {"GV204", "TS.", "TS. Chu Thị Minh Huệ", "huectm@tlu.edu.vn"},
+                {"GV205", "ThS.", "ThS. Nguyễn Thị Thu Hương", "huongnt@tlu.edu.vn"},
+                {"GV206", "TS.", "TS. Lê Nguyễn Tuấn Thành", "thanhlnt@tlu.edu.vn"},
+                {"GV207", "TS.", "TS. Cù Việt Dũng", "dungcv@tlu.edu.vn"},
+                {"GV208", "TS.", "TS. Nguyễn Thọ Thông", "thongnt89@tlu.edu.vn"}
+        };
+
+        for (String[] item : facultyList) {
+            String code = item[0];
+            String degree = item[1];
+            String fullName = item[2];
+            String email = item[3].toLowerCase(Locale.ROOT);
+
+            if (userRepository.existsByUsernameIgnoreCase(email) || lecturerRepository.existsByLecturerCode(code)) {
+                continue;
+            }
+            User user = new User(email, defaultPassHash, fullName, email, Role.GIANGVIEN);
+            user.setActive(true);
+            user = userRepository.save(user);
+
+            Lecturer lecturer = new Lecturer();
+            lecturer.setUser(user);
+            lecturer.setLecturerCode(code);
+            lecturer.setDegree(degree);
+            lecturer.setDepartment(cnttDept);
+            lecturer.setApproved(true);
+            lecturerRepository.save(lecturer);
+        }
     }
 
     private void ensureDemoSubmissionFiles() {
