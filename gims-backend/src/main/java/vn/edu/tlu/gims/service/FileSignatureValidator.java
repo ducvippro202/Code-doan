@@ -48,7 +48,7 @@ public class FileSignatureValidator {
                     startsWith(header, len, 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1);
             case "rar" -> startsWith(header, len, 0x52, 0x61, 0x72, 0x21, 0x1A, 0x07); // Rar!\x1A\x07
             case "dwg" -> startsWith(header, len, 0x41, 0x43, 0x31, 0x30); // AC10 (AutoCAD DWG)
-            case "txt" -> isPlainText(header, len);
+            case "txt", "csv" -> isPlainText(header, len);
             default -> false;
         };
 

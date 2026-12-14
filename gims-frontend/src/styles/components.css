@@ -637,6 +637,10 @@
   max-width: 780px;
 }
 
+.modal-dialog.modal-xl {
+  max-width: 960px;
+}
+
 .modal-header {
   display: flex;
   align-items: center;

@@ -100,7 +100,8 @@ export default function Modal({ isOpen, onClose, title, size = 'md', footer, chi
 
   if (!isOpen) return null;
 
-  const sizeClass = size === 'sm' ? 'modal-sm' : size === 'lg' ? 'modal-lg' : '';
+  const sizeClass =
+    size === 'sm' ? 'modal-sm' : size === 'lg' ? 'modal-lg' : size === 'xl' ? 'modal-xl' : '';
 
   return (
     <div

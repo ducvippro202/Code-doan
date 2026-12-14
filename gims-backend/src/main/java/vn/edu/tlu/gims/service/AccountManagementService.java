@@ -135,13 +135,18 @@ public class AccountManagementService {
 
         String rawPassword = (req.getPassword() != null && !req.getPassword().isBlank())
                 ? req.getPassword()
-                : DEFAULT_STUDENT_PASSWORD;
+                : (studentCode.length() >= 6 ? studentCode : DEFAULT_STUDENT_PASSWORD);
+
+        String email = normalizeNullable(req.getEmail());
+        if (email == null && username.contains("@")) {
+            email = username;
+        }
 
         User user = new User(
                 username,
                 passwordEncoder.encode(rawPassword),
                 fullName,
-                normalizeNullable(req.getEmail()),
+                email,
                 Role.SINHVIEN
         );
         user.setPhone(normalizeNullable(req.getPhone()));
@@ -422,11 +427,17 @@ public class AccountManagementService {
                 throw new BusinessException("Không thể đặt lại mật khẩu cho tài khoản giảng viên chưa được phê duyệt");
             }
         }
-        String defaultPass = user.getRole() == Role.SINHVIEN
-                ? DEFAULT_STUDENT_PASSWORD
-                : user.getRole() == Role.GIANGVIEN
-                ? DEFAULT_LECTURER_PASSWORD
-                : DEFAULT_COMPANY_PASSWORD;
+        String defaultPass;
+        if (user.getRole() == Role.SINHVIEN) {
+            defaultPass = studentRepository.findByUserId(user.getId())
+                    .map(Student::getStudentCode)
+                    .filter(code -> code != null && !code.isBlank())
+                    .orElse(DEFAULT_STUDENT_PASSWORD);
+        } else if (user.getRole() == Role.GIANGVIEN) {
+            defaultPass = DEFAULT_LECTURER_PASSWORD;
+        } else {
+            defaultPass = DEFAULT_COMPANY_PASSWORD;
+        }
         user.setPasswordHash(passwordEncoder.encode(defaultPass));
         userRepository.save(user);
         return defaultPass;

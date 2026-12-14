@@ -23,6 +23,9 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("SELECT s FROM Student s JOIN FETCH s.user JOIN FETCH s.major WHERE s.user.id IN :userIds")
     List<Student> findByUserIdInWithMajor(@Param("userIds") Collection<Long> userIds);
 
+    @Query("SELECT LOWER(s.studentCode) FROM Student s WHERE LOWER(s.studentCode) IN :codes")
+    List<String> findExistingStudentCodesLower(@Param("codes") Collection<String> codes);
+
     @Query("""
             SELECT s FROM Student s
             JOIN FETCH s.user u

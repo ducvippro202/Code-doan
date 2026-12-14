@@ -3,7 +3,14 @@ import { getApiErrorMessage } from '../../api/axiosClient';
 import { accountApi, companyApi } from '../../api/gimsApi';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
-import { AwardIcon, BriefcaseIcon, UserPlusIcon, UsersIcon } from '../../components/Icons';
+import {
+  AwardIcon,
+  BriefcaseIcon,
+  DownloadIcon,
+  UploadIcon,
+  UserPlusIcon,
+  UsersIcon,
+} from '../../components/Icons';
 import Modal from '../../components/Modal';
 import Pagination from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
@@ -15,7 +22,7 @@ import { slugifyUsername } from '../../utils/helpers';
 const EMPTY_STUDENT_FORM = {
   fullName: '',
   username: '',
-  password: 'sinhvien123',
+  password: '',
   studentCode: '',
   className: '',
   gpa: '',
@@ -77,8 +84,22 @@ export default function QuanLyTaiKhoanPage() {
   const [editingStudentUserId, setEditingStudentUserId] = useState(null);
   const [studentForm, setStudentForm] = useState(EMPTY_STUDENT_FORM);
   const [studentUsernameTouched, setStudentUsernameTouched] = useState(false);
+  const [studentEmailTouched, setStudentEmailTouched] = useState(false);
+  const [studentPasswordTouched, setStudentPasswordTouched] = useState(false);
   const [studentFormError, setStudentFormError] = useState('');
   const [savingStudent, setSavingStudent] = useState(false);
+
+  // Modal Nhập sinh viên hàng loạt từ Excel / CSV
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [importFileKey, setImportFileKey] = useState(0);
+  const [importPreviewing, setImportPreviewing] = useState(false);
+  const [importSubmitting, setImportSubmitting] = useState(false);
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
+  const [exportingResult, setExportingResult] = useState(false);
+  const [importError, setImportError] = useState('');
+  const [importResult, setImportResult] = useState(null);
+  const [importRowFilter, setImportRowFilter] = useState('ALL');
 
   // Modal Doanh nghiệp liên kết (Tạo / Sửa)
   const [companyModalOpen, setCompanyModalOpen] = useState(false);
@@ -208,6 +229,8 @@ export default function QuanLyTaiKhoanPage() {
     setEditingStudentUserId(null);
     setStudentForm({ ...EMPTY_STUDENT_FORM });
     setStudentUsernameTouched(false);
+    setStudentEmailTouched(false);
+    setStudentPasswordTouched(false);
     setStudentFormError('');
     setStudentModalOpen(true);
   };
@@ -225,8 +248,97 @@ export default function QuanLyTaiKhoanPage() {
       phone: acc.phone || '',
     });
     setStudentUsernameTouched(true);
+    setStudentEmailTouched(true);
+    setStudentPasswordTouched(true);
     setStudentFormError('');
     setStudentModalOpen(true);
+  };
+
+  const openImportModal = () => {
+    setImportFile(null);
+    setImportFileKey((prev) => prev + 1);
+    setImportError('');
+    setImportResult(null);
+    setImportRowFilter('ALL');
+    setImportModalOpen(true);
+  };
+
+  const handleDownloadTemplate = async () => {
+    setDownloadingTemplate(true);
+    try {
+      await accountApi.downloadStudentImportTemplate();
+      showToast('Đã tải tệp Excel mẫu danh sách sinh viên', 'info');
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể tải tệp Excel mẫu'), 'error');
+    } finally {
+      setDownloadingTemplate(false);
+    }
+  };
+
+  const handleSelectImportFile = (event) => {
+    const file = event.target.files?.[0] || null;
+    setImportFile(file);
+    setImportError('');
+    setImportResult(null);
+    setImportRowFilter('ALL');
+  };
+
+  const handlePreviewImport = async () => {
+    if (!importFile) {
+      setImportError('Vui lòng chọn tệp Excel (.xlsx) hoặc .csv trước khi kiểm tra.');
+      return;
+    }
+    setImportPreviewing(true);
+    setImportError('');
+    try {
+      const preview = await accountApi.previewStudentImport(importFile);
+      setImportResult(preview);
+      setImportRowFilter('ALL');
+    } catch (error) {
+      setImportResult(null);
+      setImportError(getApiErrorMessage(error, 'Không thể đọc tệp danh sách sinh viên'));
+    } finally {
+      setImportPreviewing(false);
+    }
+  };
+
+  const handleConfirmBulkImport = async () => {
+    if (!importFile) {
+      setImportError('Vui lòng chọn tệp trước khi tạo tài khoản.');
+      return;
+    }
+    setImportSubmitting(true);
+    setImportError('');
+    try {
+      const res = await accountApi.importStudents(importFile);
+      setImportResult(res);
+      setImportRowFilter('ALL');
+      setActiveTab(ROLES.SINHVIEN);
+      setPage(0);
+      await loadData();
+      showToast(
+        `Đã tạo thành công ${res?.createdCount ?? 0}/${res?.totalRows ?? 0} tài khoản sinh viên`,
+        res?.createdCount > 0 ? 'success' : 'warning'
+      );
+    } catch (error) {
+      setImportError(getApiErrorMessage(error, 'Không thể nhập danh sách sinh viên'));
+    } finally {
+      setImportSubmitting(false);
+    }
+  };
+
+  const handleExportImportResult = async () => {
+    const createdRows = (importResult?.rows || []).filter((r) => r.status === 'CREATED');
+    if (createdRows.length === 0) return;
+    setExportingResult(true);
+    try {
+      await accountApi.exportStudentImportResult(createdRows);
+      showToast(`Đã xuất Excel bàn giao ${createdRows.length} tài khoản sinh viên`, 'success');
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Không thể xuất tệp Excel kết quả'), 'error');
+    } finally {
+      setExportingResult(false);
+    }
   };
 
   const openCreateCompany = () => {
@@ -295,12 +407,12 @@ export default function QuanLyTaiKhoanPage() {
       setStudentFormError('Vui lòng nhập đầy đủ Họ tên, Mã sinh viên và Tên đăng nhập.');
       return;
     }
-    if (!editingStudentUserId && !/^[a-zA-Z0-9._-]{3,64}$/.test(username)) {
-      setStudentFormError('Tên đăng nhập gồm 3–64 ký tự chữ không dấu, số, dấu chấm hoặc gạch dưới.');
+    if (!editingStudentUserId && !/^[a-zA-Z0-9._@-]{3,64}$/.test(username)) {
+      setStudentFormError('Tên đăng nhập gồm 3–64 ký tự (email @e.tlu.edu.vn hoặc chữ không dấu, số).');
       return;
     }
     if (!editingStudentUserId && password && password.length < 6) {
-      setStudentFormError('Mật khẩu phải có ít nhất 6 ký tự (hoặc để trống để dùng mặc định sinhvien123).');
+      setStudentFormError('Mật khẩu phải có ít nhất 6 ký tự (hoặc để trống để dùng chính MSSV).');
       return;
     }
 
@@ -326,18 +438,19 @@ export default function QuanLyTaiKhoanPage() {
         });
         showToast(`Đã cập nhật thông tin sinh viên "${fullName}"`, 'success');
       } else {
+        const finalPass = password || (studentCode.length >= 6 ? studentCode : 'sinhvien123');
         const created = await accountApi.createStudent({
           fullName,
           username,
-          password: password || 'sinhvien123',
+          password: finalPass,
           studentCode,
           className: studentForm.className.trim(),
           gpa: gpaNum,
-          email: studentForm.email.trim(),
+          email: studentForm.email.trim() || (username.includes('@') ? username : ''),
           phone: studentForm.phone.trim(),
         });
         showToast(
-          `Đã cấp tài khoản Sinh viên "${created.username}" (mật khẩu: ${password || 'sinhvien123'})`,
+          `Đã cấp tài khoản Sinh viên "${created.username}" (mật khẩu: ${finalPass})`,
           'success'
         );
       }
@@ -601,6 +714,10 @@ export default function QuanLyTaiKhoanPage() {
           <button type="button" className="btn btn-secondary" onClick={openCreateCompany}>
             + Thêm Doanh nghiệp
           </button>
+          <button type="button" className="btn btn-secondary" onClick={openImportModal}>
+            <UploadIcon size={15} />
+            <span>Nhập SV từ Excel</span>
+          </button>
           <button type="button" className="btn btn-primary" onClick={openCreateStudent}>
             + Tạo SV mới
           </button>
@@ -612,7 +729,7 @@ export default function QuanLyTaiKhoanPage() {
         <div className="metric-card">
           <div className="metric-label">Tài khoản Sinh viên</div>
           <div className="metric-value text-primary">{counts.students}</div>
-          <div className="metric-sub">MK mặc định: sinhvien123</div>
+          <div className="metric-sub">MK mặc định: MSSV</div>
         </div>
         <div className="metric-card">
           <div className="metric-label">Doanh nghiệp liên kết</div>
@@ -739,11 +856,17 @@ export default function QuanLyTaiKhoanPage() {
           <EmptyState
             icon={<UserPlusIcon size={22} />}
             title="Không tìm thấy tài khoản sinh viên nào"
-            description="Thử thay đổi từ khóa tìm kiếm hoặc tạo tài khoản sinh viên mới."
+            description="Nhập nhanh hàng loạt từ danh sách Excel của Khoa hoặc tạo lẻ từng sinh viên."
             action={
-              <button type="button" className="btn btn-primary" onClick={openCreateStudent}>
-                + Tạo tài khoản Sinh viên
-              </button>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button type="button" className="btn btn-secondary" onClick={openImportModal}>
+                  <UploadIcon size={15} />
+                  <span>Nhập SV từ Excel</span>
+                </button>
+                <button type="button" className="btn btn-primary" onClick={openCreateStudent}>
+                  + Tạo tài khoản Sinh viên
+                </button>
+              </div>
             }
           />
         ) : (
@@ -1165,19 +1288,14 @@ export default function QuanLyTaiKhoanPage() {
             <input
               id="sv-fullname"
               className="form-input"
-              placeholder="VD: Nguyễn Minh Khoa"
+              placeholder="VD: Nguyễn Thị Thanh Huyền"
               value={studentForm.fullName}
               aria-required="true"
               required
               onChange={(e) => {
-                const value = e.target.value;
                 setStudentForm((prev) => ({
                   ...prev,
-                  fullName: value,
-                  username:
-                    editingStudentUserId || studentUsernameTouched
-                      ? prev.username
-                      : slugifyUsername(value),
+                  fullName: e.target.value,
                 }));
                 if (studentFormError) setStudentFormError('');
               }}
@@ -1191,22 +1309,36 @@ export default function QuanLyTaiKhoanPage() {
             <input
               id="sv-code"
               className="form-input"
-              placeholder="VD: 2051060250"
+              placeholder="VD: 2251172379"
               value={studentForm.studentCode}
               aria-required="true"
               required
-              onChange={(e) => setStudentForm({ ...studentForm, studentCode: e.target.value })}
+              onChange={(e) => {
+                const code = e.target.value.trim();
+                const autoEmail = code ? `${code.toLowerCase()}@e.tlu.edu.vn` : '';
+                setStudentForm((prev) => ({
+                  ...prev,
+                  studentCode: e.target.value,
+                  username:
+                    editingStudentUserId || studentUsernameTouched ? prev.username : autoEmail,
+                  email: editingStudentUserId || studentEmailTouched ? prev.email : autoEmail,
+                  password:
+                    editingStudentUserId || studentPasswordTouched ? prev.password : code,
+                }));
+                if (studentFormError) setStudentFormError('');
+              }}
             />
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="sv-username">
-              Tên đăng nhập {!editingStudentUserId && <span className="form-required">*</span>}
+              Tên đăng nhập (Email SV){' '}
+              {!editingStudentUserId && <span className="form-required">*</span>}
             </label>
             <input
               id="sv-username"
               className="form-input"
-              placeholder="VD: nguyenminhkhoa"
+              placeholder="VD: 2251172379@e.tlu.edu.vn"
               value={studentForm.username}
               disabled={Boolean(editingStudentUserId)}
               onChange={(e) => {
@@ -1225,9 +1357,12 @@ export default function QuanLyTaiKhoanPage() {
                 id="sv-password"
                 type="text"
                 className="form-input"
-                placeholder="Mặc định: sinhvien123"
+                placeholder="Mặc định: chính MSSV"
                 value={studentForm.password}
-                onChange={(e) => setStudentForm({ ...studentForm, password: e.target.value })}
+                onChange={(e) => {
+                  setStudentPasswordTouched(true);
+                  setStudentForm({ ...studentForm, password: e.target.value });
+                }}
               />
             </div>
           )}
@@ -1284,9 +1419,12 @@ export default function QuanLyTaiKhoanPage() {
               id="sv-email"
               type="email"
               className="form-input"
-              placeholder="VD: khoa.nm2051060250@e.tlu.edu.vn"
+              placeholder="VD: 2251172379@e.tlu.edu.vn"
               value={studentForm.email}
-              onChange={(e) => setStudentForm({ ...studentForm, email: e.target.value })}
+              onChange={(e) => {
+                setStudentEmailTouched(true);
+                setStudentForm({ ...studentForm, email: e.target.value });
+              }}
             />
           </div>
         </form>
@@ -1708,7 +1846,9 @@ export default function QuanLyTaiKhoanPage() {
         title={`Đặt lại mật khẩu "${confirmResetTarget?.username}"?`}
         description={
           confirmResetTarget?.role === ROLES.SINHVIEN
-            ? 'Mật khẩu sẽ được đặt lại về mặc định "sinhvien123".'
+            ? `Mật khẩu sẽ được đặt lại về chính MSSV "${
+                confirmResetTarget?.studentCode || 'sinhvien123'
+              }" của sinh viên này.`
             : 'Mật khẩu sẽ được đặt lại về mặc định "123456".'
         }
         confirmLabel="Đặt lại mật khẩu"
@@ -1741,6 +1881,266 @@ export default function QuanLyTaiKhoanPage() {
         confirmLabel="Từ chối và xóa"
         danger
       />
+
+      {/* Modal 4: Nhập hàng loạt Sinh viên từ Excel / CSV */}
+      <Modal
+        isOpen={importModalOpen}
+        onClose={() => {
+          if (!importSubmitting) setImportModalOpen(false);
+        }}
+        title="Nhập danh sách sinh viên hàng loạt từ Excel / CSV"
+        size="xl"
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={importSubmitting}
+              onClick={() => setImportModalOpen(false)}
+            >
+              Đóng
+            </button>
+            {importResult && !importResult.dryRun && importResult.createdCount > 0 && (
+              <button
+                type="button"
+                className="btn btn-success"
+                disabled={exportingResult}
+                onClick={handleExportImportResult}
+              >
+                <DownloadIcon size={15} />
+                <span>
+                  {exportingResult
+                    ? 'Đang xuất Excel...'
+                    : `Tải Excel bàn giao (${importResult.createdCount} tài khoản)`}
+                </span>
+              </button>
+            )}
+            {importResult && importResult.dryRun && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={importSubmitting || importResult.validCount === 0}
+                onClick={handleConfirmBulkImport}
+              >
+                {importSubmitting
+                  ? `Đang tạo ${importResult.validCount} tài khoản...`
+                  : `Xác nhận tạo ${importResult.validCount} tài khoản hợp lệ`}
+              </button>
+            )}
+          </>
+        }
+      >
+        <div className="import-guide-box">
+          <div className="import-guide-header">
+            <h4 className="import-guide-title">Hướng dẫn chuẩn bị tệp danh sách sinh viên</h4>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={downloadingTemplate}
+              onClick={handleDownloadTemplate}
+            >
+              <DownloadIcon size={14} />
+              <span>{downloadingTemplate ? 'Đang tải mẫu...' : 'Tải file Excel mẫu (.xlsx)'}</span>
+            </button>
+          </div>
+          <ul className="import-guide-list">
+            <li>
+              <strong>Định dạng hỗ trợ:</strong> Excel (<code>.xlsx</code>) hoặc <code>.csv</code>{' '}
+              (tối đa 500 sinh viên/lần, dung lượng tối đa 5MB).
+            </li>
+            <li>
+              <strong>Cột bắt buộc:</strong> <code>MSSV</code> (6–30 ký tự) và{' '}
+              <code>Họ và tên</code> (hệ thống cũng tự ghép nếu tệp tách riêng 2 cột{' '}
+              <code>Họ đệm</code> + <code>Tên</code>). Cột tùy chọn: <code>Lớp</code>,{' '}
+              <code>GPA</code>, <code>Email</code>, <code>Số điện thoại</code>.
+            </li>
+            <li>
+              <strong>Quy tắc tự động cấp tài khoản:</strong> Tên đăng nhập lấy theo cột Email (nếu
+              để trống tự sinh <code>&lt;MSSV&gt;@e.tlu.edu.vn</code>); Mật khẩu khởi tạo là chính{' '}
+              <strong>MSSV</strong> để sinh viên tự đổi sau khi đăng nhập.
+            </li>
+          </ul>
+        </div>
+
+        <div className="import-file-bar">
+          <input
+            key={importFileKey}
+            id="student-import-file"
+            type="file"
+            accept=".xlsx,.csv"
+            aria-label="Chọn tệp danh sách sinh viên Excel hoặc CSV"
+            className="import-file-input"
+            disabled={importPreviewing || importSubmitting}
+            onChange={handleSelectImportFile}
+          />
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={!importFile || importPreviewing || importSubmitting}
+            onClick={handlePreviewImport}
+          >
+            {importPreviewing ? 'Đang kiểm tra tệp...' : 'Kiểm tra & Xem trước'}
+          </button>
+        </div>
+
+        {importError && (
+          <div className="eval-form-alert" role="alert" style={{ marginBottom: '12px' }}>
+            {importError}
+          </div>
+        )}
+
+        {importResult && (
+          <div>
+            {!importResult.dryRun && (
+              <div className="login-success-alert" role="status">
+                Hoàn tất nhập dữ liệu từ <strong>{importResult.fileName}</strong>: đã tạo thành công{' '}
+                <strong>{importResult.createdCount}</strong> tài khoản sinh viên mới
+                {importResult.duplicateCount + importResult.invalidCount > 0
+                  ? ` (bỏ qua ${importResult.duplicateCount} dòng trùng và ${importResult.invalidCount} dòng lỗi).`
+                  : '.'}{' '}
+                Bạn có thể bấm nút <strong>Tải Excel bàn giao</strong> bên dưới để gửi tài khoản cho
+                lớp trưởng / sinh viên.
+              </div>
+            )}
+
+            <div className="import-summary-grid">
+              <div className="import-summary-item">
+                <div className="import-summary-label">Tổng số dòng đọc được</div>
+                <div className="import-summary-value">{importResult.totalRows}</div>
+              </div>
+              <div className="import-summary-item">
+                <div className="import-summary-label">
+                  {importResult.dryRun ? 'Hợp lệ (sẵn sàng tạo)' : 'Đã tạo thành công'}
+                </div>
+                <div className="import-summary-value text-success">
+                  {importResult.dryRun ? importResult.validCount : importResult.createdCount}
+                </div>
+              </div>
+              <div className="import-summary-item">
+                <div className="import-summary-label">Trùng (sẽ bỏ qua)</div>
+                <div className="import-summary-value text-warning">
+                  {importResult.duplicateCount}
+                </div>
+              </div>
+              <div className="import-summary-item">
+                <div className="import-summary-label">Lỗi dữ liệu</div>
+                <div className="import-summary-value text-danger">
+                  {importResult.invalidCount}
+                </div>
+              </div>
+            </div>
+
+            <div className="import-filter-pills" role="group" aria-label="Lọc dòng xem trước">
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  importRowFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'
+                }`}
+                onClick={() => setImportRowFilter('ALL')}
+              >
+                Tất cả ({importResult.totalRows})
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  importRowFilter === 'OK' ? 'btn-primary' : 'btn-secondary'
+                }`}
+                onClick={() => setImportRowFilter('OK')}
+              >
+                {importResult.dryRun ? 'Hợp lệ' : 'Đã tạo'} (
+                {importResult.dryRun ? importResult.validCount : importResult.createdCount})
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  importRowFilter === 'ISSUES' ? 'btn-primary' : 'btn-secondary'
+                }`}
+                onClick={() => setImportRowFilter('ISSUES')}
+              >
+                Trùng &amp; Lỗi ({importResult.duplicateCount + importResult.invalidCount})
+              </button>
+            </div>
+
+            <div className="import-preview-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="text-center">
+                      Dòng
+                    </th>
+                    <th scope="col">MSSV</th>
+                    <th scope="col">Họ và tên</th>
+                    <th scope="col">Lớp</th>
+                    <th scope="col">Tên đăng nhập (Email)</th>
+                    <th scope="col">MK khởi tạo</th>
+                    <th scope="col">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(importResult.rows || [])
+                    .filter((r) => {
+                      if (importRowFilter === 'OK') {
+                        return r.status === 'VALID' || r.status === 'CREATED';
+                      }
+                      if (importRowFilter === 'ISSUES') {
+                        return r.status === 'DUPLICATE' || r.status === 'INVALID';
+                      }
+                      return true;
+                    })
+                    .map((row) => (
+                      <tr key={`${row.rowNumber}-${row.studentCode}-${row.username || ''}`}>
+                        <td className="text-center">{row.rowNumber}</td>
+                        <td>
+                          <code>{row.studentCode || '—'}</code>
+                        </td>
+                        <td>
+                          <div className="font-semibold text-primary">{row.fullName || '—'}</div>
+                          {row.gpa !== null && row.gpa !== undefined && (
+                            <div className="text-muted" style={{ fontSize: '11px' }}>
+                              GPA {row.gpa}
+                            </div>
+                          )}
+                        </td>
+                        <td>{row.className || '—'}</td>
+                        <td>
+                          <code>{row.username || '—'}</code>
+                        </td>
+                        <td>
+                          <code>{row.initialPassword || '—'}</code>
+                        </td>
+                        <td>
+                          <StatusBadge
+                            label={
+                              row.status === 'CREATED'
+                                ? 'Đã tạo'
+                                : row.status === 'VALID'
+                                ? 'Hợp lệ'
+                                : row.status === 'DUPLICATE'
+                                ? 'Trùng lặp'
+                                : 'Lỗi'
+                            }
+                            tone={
+                              row.status === 'CREATED' || row.status === 'VALID'
+                                ? 'success'
+                                : row.status === 'DUPLICATE'
+                                ? 'warning'
+                                : 'error'
+                            }
+                          />
+                          {row.reason && (
+                            <div className="text-muted" style={{ fontSize: '12px', marginTop: '4px' }}>
+                              {row.reason}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

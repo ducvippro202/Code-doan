@@ -244,6 +244,109 @@
   flex-wrap: wrap;
 }
 
+/* ---- MODAL NHẬP SINH VIÊN HÀNG LOẠT TỪ EXCEL ---- */
+.import-guide-box {
+  padding: var(--gims-space-4);
+  border-radius: var(--gims-radius-md);
+  background: var(--gims-status-info-bg);
+  border: 1px solid var(--gims-status-info-border);
+  margin-bottom: var(--gims-space-4);
+}
+
+.import-guide-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gims-space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--gims-space-2);
+}
+
+.import-guide-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gims-text-primary);
+}
+
+.import-guide-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--gims-text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.import-guide-list li + li {
+  margin-top: 4px;
+}
+
+.import-file-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--gims-space-3);
+  flex-wrap: wrap;
+  padding: var(--gims-space-4);
+  border-radius: var(--gims-radius-md);
+  background: var(--gims-bg-surface);
+  border: 1px dashed var(--gims-border-strong);
+  margin-bottom: var(--gims-space-4);
+}
+
+.import-file-input {
+  flex: 1;
+  min-width: 220px;
+  font-size: 13px;
+  color: var(--gims-text-primary);
+}
+
+.import-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--gims-space-3);
+  margin-bottom: var(--gims-space-4);
+}
+
+.import-summary-item {
+  padding: var(--gims-space-3);
+  border-radius: var(--gims-radius-md);
+  border: 1px solid var(--gims-border-default);
+  background: var(--gims-bg-card);
+}
+
+.import-summary-label {
+  font-size: 12px;
+  color: var(--gims-text-tertiary);
+}
+
+.import-summary-value {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--gims-text-primary);
+}
+
+.import-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: var(--gims-space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--gims-space-3);
+}
+
+.import-preview-wrap {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--gims-border-default);
+  border-radius: var(--gims-radius-md);
+}
+
+.import-preview-wrap .data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
 /* ---- DANH SÁCH VỊ TRÍ THỰC TẬP (Sinh viên / Doanh nghiệp / Khoa) ---- */
 .positions-stack {
   display: flex;

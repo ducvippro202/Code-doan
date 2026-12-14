@@ -32,6 +32,42 @@ export const accountApi = {
   getPaged: (params) => unwrap(axiosClient.get('/accounts/paged', { params })),
   createStudent: (payload) => unwrap(axiosClient.post('/accounts/students', payload)),
   updateStudent: (userId, payload) => unwrap(axiosClient.put(`/accounts/students/${userId}`, payload)),
+  downloadStudentImportTemplate: () =>
+    downloadBinaryFile('/accounts/students/import-template', 'Mau_Nhap_SinhVien_GIMS.xlsx'),
+  previewStudentImport: (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return unwrap(
+      axiosClient.post('/accounts/students/import/preview', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 120000,
+      })
+    );
+  },
+  importStudents: (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return unwrap(
+      axiosClient.post('/accounts/students/import', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 180000,
+      })
+    );
+  },
+  exportStudentImportResult: async (createdRows) => {
+    const res = await axiosClient.post('/accounts/students/import/export-result', createdRows, {
+      responseType: 'blob',
+      timeout: 60000,
+    });
+    const blobUrl = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = 'DanhSach_TaiKhoan_SinhVien_GIMS.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(blobUrl);
+  },
   createCompany: (payload) => unwrap(axiosClient.post('/accounts/companies', payload)),
   updateCompany: (userId, payload) => unwrap(axiosClient.put(`/accounts/companies/${userId}`, payload)),
   createLecturer: (payload) => unwrap(axiosClient.post('/accounts/lecturers', payload)),

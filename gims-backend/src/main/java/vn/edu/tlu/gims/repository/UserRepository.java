@@ -19,6 +19,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByUsernameIgnoreCase(String username);
     List<User> findByRoleInOrderByIdDesc(Collection<Role> roles);
 
+    @Query("SELECT LOWER(u.username) FROM User u WHERE LOWER(u.username) IN :usernames")
+    List<String> findExistingUsernamesLower(@Param("usernames") Collection<String> usernames);
+
     @Query("""
             SELECT u FROM User u
             WHERE u.role IN :roles

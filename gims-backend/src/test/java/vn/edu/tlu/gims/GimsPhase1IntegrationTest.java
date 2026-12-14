@@ -2,6 +2,8 @@ package vn.edu.tlu.gims;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,7 @@ import vn.edu.tlu.gims.service.BatchSchedulerService;
 import vn.edu.tlu.gims.service.DeadlineReminderScheduler;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -536,8 +539,8 @@ class GimsPhase1IntegrationTest {
         Long newSvUserId = objectMapper.readTree(newSvRes.getResponse().getContentAsString())
                 .path("data").path("userId").asLong();
 
-        // 3. Sinh viên mới đăng nhập ngay được bằng mật khẩu mặc định sinhvien123
-        loginAndGetToken("nguyenminhkhoa", "sinhvien123", "SINHVIEN");
+        // 3. Sinh viên mới đăng nhập ngay được bằng mật khẩu mặc định là chính MSSV (2051060999)
+        loginAndGetToken("nguyenminhkhoa", "2051060999", "SINHVIEN");
 
         // 4. Chặn tạo trùng username hoặc trùng MSSV -> 400
         mockMvc.perform(post("/api/accounts/students")
@@ -579,10 +582,10 @@ class GimsPhase1IntegrationTest {
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"nguyenminhkhoa\",\"password\":\"sinhvien123\",\"role\":\"SINHVIEN\"}"))
+                        .content("{\"username\":\"nguyenminhkhoa\",\"password\":\"2051060999\",\"role\":\"SINHVIEN\"}"))
                 .andExpect(status().isForbidden());
 
-        // 7. Mở khóa lại và đặt lại mật khẩu -> đăng nhập lại thành công
+        // 7. Mở khóa lại và đặt lại mật khẩu về chính MSSV -> đăng nhập lại thành công
         mockMvc.perform(patch("/api/accounts/" + newSvUserId + "/toggle-active")
                         .header("Authorization", "Bearer " + gvToken))
                 .andExpect(status().isOk())
@@ -591,9 +594,9 @@ class GimsPhase1IntegrationTest {
         mockMvc.perform(post("/api/accounts/" + newSvUserId + "/reset-password")
                         .header("Authorization", "Bearer " + gvToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.defaultPassword").value("sinhvien123"));
+                .andExpect(jsonPath("$.data.defaultPassword").value("2051060999"));
 
-        loginAndGetToken("nguyenminhkhoa", "sinhvien123", "SINHVIEN");
+        loginAndGetToken("nguyenminhkhoa", "2051060999", "SINHVIEN");
     }
 
     @Test
@@ -1415,5 +1418,175 @@ class GimsPhase1IntegrationTest {
                         .header("Authorization", "Bearer " + gvToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(0)));
+    }
+
+    @Test
+    void testStudentBulkImportTemplatePreviewImportExportAndSecurity() throws Exception {
+        String gvToken = loginAndGetToken("GV102", "123456", "GIANGVIEN");
+        String svToken = loginAndGetToken("tranthihuong", "sinhvien123", "SINHVIEN");
+
+        // 1. Sinh viên không có quyền tải mẫu hoặc nhập hàng loạt -> 403
+        mockMvc.perform(get("/api/accounts/students/import-template")
+                        .header("Authorization", "Bearer " + svToken))
+                .andExpect(status().isForbidden());
+
+        // 2. Khoa tải tệp Excel mẫu (.xlsx hợp lệ)
+        MvcResult tplRes = mockMvc.perform(get("/api/accounts/students/import-template")
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        byte[] tplBytes = tplRes.getResponse().getContentAsByteArray();
+        assertTrue(tplBytes.length > 500 && tplBytes[0] == 'P' && tplBytes[1] == 'K',
+                "Tệp Excel mẫu phải là tệp .xlsx hợp lệ");
+
+        // 3. Chặn tệp .exe đổi đuôi thành .xlsx (Magic Bytes check)
+        MockMultipartFile fakeXlsx = new MockMultipartFile(
+                "file", "fake.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                new byte[]{0x4D, 0x5A, (byte) 0x90, 0x00, 0x03, 0x00}
+        );
+        mockMvc.perform(multipart("/api/accounts/students/import/preview")
+                        .file(fakeXlsx)
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("không an toàn")));
+
+        // 4. Tạo tệp .xlsx mô phỏng file xuất từ cổng đào tạo TLU (có dòng tiêu đề + tách 2 cột Họ đệm & Tên + MSSV kiểu số)
+        byte[] xlsxBytes;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            Sheet sheet = wb.createSheet("DSSV");
+            Row titleRow = sheet.createRow(0);
+            titleRow.createCell(0).setCellValue("DANH SÁCH SINH VIÊN THỰC TẬP KHOA CNTT");
+
+            Row header = sheet.createRow(1);
+            String[] cols = {"STT", "MSSV", "Họ đệm", "Tên", "Lớp", "GPA", "Email", "Số điện thoại"};
+            for (int i = 0; i < cols.length; i++) {
+                header.createCell(i).setCellValue(cols[i]);
+            }
+
+            // Dòng 1 hợp lệ (MSSV lưu dạng số double, Email trống -> tự sinh 2251172379@e.tlu.edu.vn)
+            Row r1 = sheet.createRow(2);
+            r1.createCell(0).setCellValue(1);
+            r1.createCell(1).setCellValue(2251172379L);
+            r1.createCell(2).setCellValue("Nguyễn Thị Thanh");
+            r1.createCell(3).setCellValue("Huyền");
+            r1.createCell(4).setCellValue("64CNTT1");
+            r1.createCell(5).setCellValue("3.45");
+            r1.createCell(6).setCellValue("");
+            r1.createCell(7).setCellValue("0981234567");
+
+            // Dòng 2 hợp lệ (có Email riêng + GPA dấu phẩy)
+            Row r2 = sheet.createRow(3);
+            r2.createCell(0).setCellValue(2);
+            r2.createCell(1).setCellValue("2251172380");
+            r2.createCell(2).setCellValue("Trần Minh");
+            r2.createCell(3).setCellValue("Đức");
+            r2.createCell(4).setCellValue("64CNTT2");
+            r2.createCell(5).setCellValue("3,65");
+            r2.createCell(6).setCellValue("duc.tm@e.tlu.edu.vn");
+            r2.createCell(7).setCellValue("0912345678");
+
+            // Dòng 3 trùng MSSV đã có sẵn trong DB (Nguyễn Văn An: 2051060123)
+            Row r3 = sheet.createRow(4);
+            r3.createCell(0).setCellValue(3);
+            r3.createCell(1).setCellValue("2051060123");
+            r3.createCell(2).setCellValue("Nguyễn Văn");
+            r3.createCell(3).setCellValue("Trùng DB");
+            r3.createCell(4).setCellValue("64CNTT1");
+
+            // Dòng 4 trùng MSSV ngay trong cùng file (2251172379)
+            Row r4 = sheet.createRow(5);
+            r4.createCell(0).setCellValue(4);
+            r4.createCell(1).setCellValue("2251172379");
+            r4.createCell(2).setCellValue("Nguyễn Trùng");
+            r4.createCell(3).setCellValue("Trong File");
+
+            // Dòng 5 lỗi (thiếu tên + GPA > 4.0)
+            Row r5 = sheet.createRow(6);
+            r5.createCell(0).setCellValue(5);
+            r5.createCell(1).setCellValue("2251172399");
+            r5.createCell(2).setCellValue("");
+            r5.createCell(3).setCellValue("");
+            r5.createCell(5).setCellValue("4.8");
+
+            wb.write(bos);
+            xlsxBytes = bos.toByteArray();
+        }
+
+        MockMultipartFile validXlsx = new MockMultipartFile(
+                "file", "dssv_cntt.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                xlsxBytes
+        );
+
+        // 5. Preview (dryRun=true) -> 2 hợp lệ, 2 trùng, 1 lỗi; chưa ghi vào DB
+        mockMvc.perform(multipart("/api/accounts/students/import/preview")
+                        .file(validXlsx)
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.dryRun").value(true))
+                .andExpect(jsonPath("$.data.totalRows").value(5))
+                .andExpect(jsonPath("$.data.validCount").value(2))
+                .andExpect(jsonPath("$.data.createdCount").value(0))
+                .andExpect(jsonPath("$.data.duplicateCount").value(2))
+                .andExpect(jsonPath("$.data.invalidCount").value(1))
+                .andExpect(jsonPath("$.data.rows[0].username").value("2251172379@e.tlu.edu.vn"))
+                .andExpect(jsonPath("$.data.rows[0].initialPassword").value("2251172379"))
+                .andExpect(jsonPath("$.data.rows[0].fullName").value("Nguyễn Thị Thanh Huyền"));
+
+        // Chưa tạo thật nên chưa đăng nhập được
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"2251172379@e.tlu.edu.vn\",\"password\":\"2251172379\",\"role\":\"SINHVIEN\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // 6. Thực thi Import thật -> tạo đúng 2 SV mới, bỏ qua 2 trùng & 1 lỗi
+        MvcResult importRes = mockMvc.perform(multipart("/api/accounts/students/import")
+                        .file(validXlsx)
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.dryRun").value(false))
+                .andExpect(jsonPath("$.data.createdCount").value(2))
+                .andExpect(jsonPath("$.data.duplicateCount").value(2))
+                .andExpect(jsonPath("$.data.invalidCount").value(1))
+                .andReturn();
+
+        // 7. Cả 2 SV vừa import đều đăng nhập được ngay bằng Email + mật khẩu MSSV
+        String huyenToken = loginAndGetToken("2251172379@e.tlu.edu.vn", "2251172379", "SINHVIEN");
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + huyenToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("Nguyễn Thị Thanh Huyền"))
+                .andExpect(jsonPath("$.data.code").value("2251172379"));
+
+        String ducToken = loginAndGetToken("duc.tm@e.tlu.edu.vn", "2251172380", "SINHVIEN");
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + ducToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("Trần Minh Đức"));
+
+        // 8. Kiểm tra nhập thêm tệp .csv UTF-8 BOM phân tách bằng dấu chấm phẩy ';'
+        String csvContent = "\uFEFFMSSV;Họ và tên;Lớp;GPA;Email;SĐT\r\n"
+                + "2251172381;Phạm Gia Bảo;64CNTT3;3.10;;0901112233\r\n";
+        MockMultipartFile csvFile = new MockMultipartFile(
+                "file", "dssv.csv", "text/csv", csvContent.getBytes(StandardCharsets.UTF_8)
+        );
+        mockMvc.perform(multipart("/api/accounts/students/import")
+                        .file(csvFile)
+                        .header("Authorization", "Bearer " + gvToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.createdCount").value(1));
+        loginAndGetToken("2251172381@e.tlu.edu.vn", "2251172381", "SINHVIEN");
+
+        // 9. Xuất tệp Excel bàn giao từ kết quả import
+        JsonNode createdRowsNode = objectMapper.readTree(importRes.getResponse().getContentAsString())
+                .path("data").path("rows");
+        MvcResult exportRes = mockMvc.perform(post("/api/accounts/students/import/export-result")
+                        .header("Authorization", "Bearer " + gvToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(createdRowsNode)))
+                .andExpect(status().isOk())
+                .andReturn();
+        byte[] exportBytes = exportRes.getResponse().getContentAsByteArray();
+        assertTrue(exportBytes.length > 500 && exportBytes[0] == 'P' && exportBytes[1] == 'K',
+                "Tệp Excel bàn giao phải là tệp .xlsx hợp lệ");
     }
 }

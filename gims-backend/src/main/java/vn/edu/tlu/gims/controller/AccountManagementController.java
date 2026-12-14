@@ -1,15 +1,22 @@
 package vn.edu.tlu.gims.controller;
 
 import jakarta.validation.Valid;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import vn.edu.tlu.gims.dto.account.*;
 import vn.edu.tlu.gims.dto.common.ApiResponse;
 import vn.edu.tlu.gims.dto.common.PageResponse;
 import vn.edu.tlu.gims.security.GimsUserDetails;
 import vn.edu.tlu.gims.service.AccountManagementService;
+import vn.edu.tlu.gims.service.StudentBulkImportService;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -18,10 +25,19 @@ import java.util.Map;
 @PreAuthorize("hasRole('GIANGVIEN')")
 public class AccountManagementController {
 
-    private final AccountManagementService accountService;
+    private static final MediaType XLSX_MEDIA_TYPE = MediaType.parseMediaType(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
 
-    public AccountManagementController(AccountManagementService accountService) {
+    private final AccountManagementService accountService;
+    private final StudentBulkImportService studentBulkImportService;
+
+    public AccountManagementController(
+            AccountManagementService accountService,
+            StudentBulkImportService studentBulkImportService
+    ) {
         this.accountService = accountService;
+        this.studentBulkImportService = studentBulkImportService;
     }
 
     @GetMapping
@@ -55,6 +71,46 @@ public class AccountManagementController {
     ) {
         return ApiResponse.ok("Đã cập nhật thông tin tài khoản sinh viên",
                 accountService.updateStudentAccount(userId, request));
+    }
+
+    @GetMapping("/students/import-template")
+    public ResponseEntity<byte[]> downloadStudentImportTemplate() {
+        byte[] bytes = studentBulkImportService.generateTemplateExcel();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(XLSX_MEDIA_TYPE);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("Mau_Nhap_SinhVien_GIMS.xlsx", StandardCharsets.UTF_8)
+                .build());
+        return ResponseEntity.ok().headers(headers).body(bytes);
+    }
+
+    @PostMapping(value = "/students/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<StudentImportResultDto> previewStudentImport(
+            @RequestPart("file") MultipartFile file
+    ) {
+        return ApiResponse.ok(studentBulkImportService.previewImport(file));
+    }
+
+    @PostMapping(value = "/students/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<StudentImportResultDto> importStudents(
+            @RequestPart("file") MultipartFile file
+    ) {
+        StudentImportResultDto result = studentBulkImportService.importStudents(file);
+        String msg = "Đã tạo thành công " + result.getCreatedCount() + "/" + result.getTotalRows() + " tài khoản sinh viên";
+        return ApiResponse.ok(msg, result);
+    }
+
+    @PostMapping("/students/import/export-result")
+    public ResponseEntity<byte[]> exportStudentImportResult(
+            @RequestBody List<StudentImportRowDto> createdRows
+    ) {
+        byte[] bytes = studentBulkImportService.generateResultExcel(createdRows);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(XLSX_MEDIA_TYPE);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("DanhSach_TaiKhoan_SinhVien_GIMS.xlsx", StandardCharsets.UTF_8)
+                .build());
+        return ResponseEntity.ok().headers(headers).body(bytes);
     }
 
     @PostMapping("/companies")

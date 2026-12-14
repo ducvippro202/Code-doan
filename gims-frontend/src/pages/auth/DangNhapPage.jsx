@@ -140,7 +140,7 @@ export default function DangNhapPage() {
 
   const usernamePlaceholder =
     selectedRole === ROLES.SINHVIEN
-      ? 'Nhập tên đăng nhập sinh viên'
+      ? 'Nhập email sinh viên (@e.tlu.edu.vn) hoặc tên đăng nhập'
       : selectedRole === ROLES.DOANHNGHIEP
       ? 'Nhập tài khoản doanh nghiệp'
       : 'Nhập email trường (@tlu.edu.vn) hoặc mã GV';
