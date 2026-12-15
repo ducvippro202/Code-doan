@@ -1,5 +1,10 @@
 server:
   port: ${PORT:${SERVER_PORT:8080}}
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:25}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:4}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:100}
 
 spring:
   application:

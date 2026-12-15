@@ -26,7 +26,7 @@ USER appuser
 
 ENV PORT=8080
 ENV UPLOAD_DIR=/app/uploads
-ENV JAVA_OPTS="-Xms128m -Xmx350m -XX:+UseSerialGC -Duser.timezone=Asia/Ho_Chi_Minh"
+ENV JAVA_OPTS="-Xms64m -Xmx224m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+UseSerialGC -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=30 -XX:TieredStopAtLevel=1 -Duser.timezone=Asia/Ho_Chi_Minh"
 
 EXPOSE 8080
 
